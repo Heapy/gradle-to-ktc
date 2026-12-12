@@ -15,7 +15,7 @@ class WorkspaceTest {
         return generate(root,null,snapshot(lib),false)
     }
 
-    @Test fun dryRunAndReplayPreserveFiles() = temporary { dir ->
+    @Test fun dryRunAndReplayPreserveFiles(): Unit = temporary { dir ->
         val snapshot = snapshot(lib)
         dir.child(source).atomicWrite("class Foo")
         dir.child("build.gradle.kts").atomicWrite("plugins { java }")
@@ -32,7 +32,7 @@ class WorkspaceTest {
         assertEquals(hashes,generate(dir,null,snapshot,false).ownership())
     }
 
-    @Test fun existingAndManuallyEditedOutputsAreProtected() = temporary { dir ->
+    @Test fun existingAndManuallyEditedOutputsAreProtected(): Unit = temporary { dir ->
         val occupied = dir / "occupied"
         occupied.child(path).atomicWrite("manual\n")
         assertFails { generate(occupied,null,snapshot(lib),false) }
@@ -45,7 +45,7 @@ class WorkspaceTest {
         assertEquals("my own changes\n",project.child(path).read())
     }
 
-    @Test fun verificationRefusesAReplacedOrMissingLauncher() = temporary { dir ->
+    @Test fun verificationRefusesAReplacedOrMissingLauncher(): Unit = temporary { dir ->
         migration(dir)
         val wrapper = checkedLauncher(dir)
         wrapper.atomicWrite("different content")
@@ -54,7 +54,7 @@ class WorkspaceTest {
         assertFailsWith<IllegalArgumentException> { checkedLauncher(dir) }
     }
 
-    @Test fun userEditsSurviveRerunsEvenWhenTheBuildModelChanges() = temporary { dir ->
+    @Test fun userEditsSurviveRerunsEvenWhenTheBuildModelChanges(): Unit = temporary { dir ->
         val m = migration(dir)
         val edited = dir.child(path).read() + "\n# manual configuration\n"
         dir.child(path).atomicWrite(edited)
@@ -65,7 +65,7 @@ class WorkspaceTest {
         assertEquals(edited,dir.child(path).read())
     }
 
-    @Test fun symlinkCannotRedirectWrites() = temporary { dir ->
+    @Test fun symlinkCannotRedirectWrites(): Unit = temporary { dir ->
         if (Platform.windows) return@temporary
         val outside = dir / "outside"
         val project = dir / "project"
@@ -76,7 +76,7 @@ class WorkspaceTest {
         assertEquals("leave alone",outside.read())
     }
 
-    @Test fun nonStandardSourceLayoutCreatesDetachedTree() = temporary { dir ->
+    @Test fun nonStandardSourceLayoutCreatesDetachedTree(): Unit = temporary { dir ->
         val input = dir.child("custom/source/Main.kt")
         input.atomicWrite("fun main() = Unit")
         val m = generate(dir,null,snapshot(lib.copy(sources = listOf(SourceSet("main",kotlin = listOf("custom/source"))))),false)

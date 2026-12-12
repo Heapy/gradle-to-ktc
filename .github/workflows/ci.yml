@@ -79,6 +79,7 @@ jobs:
       - uses: Heapy/setup-ktc@3ff82d156e51f2a9a5f6d64efe12c3edb7640127 # v1.1.2
         with:
           version: auto
+          cache-read-only: 'true'
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: jvm-and-skill
@@ -97,7 +98,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-26
+          - runner: macos-15
             module: macos
             target: macosArm64
             platform: macos-arm64
@@ -184,7 +185,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-26
+          - runner: macos-15
             platform: macos-arm64
           - runner: ubuntu-24.04
             platform: linux-x64

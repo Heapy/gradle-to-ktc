@@ -25,7 +25,7 @@ class OwnershipTest {
         assertFails { loadMigration(a,m.output) }
     }
 
-    @Test fun anIdenticalPreExistingFileIsNeverClaimed() = temporary { dir ->
+    @Test fun anIdenticalPreExistingFileIsNeverClaimed(): Unit = temporary { dir ->
         val existing = dir.child("module.yaml")
         val text = io.heapy.gradletoktc.convert.plan(snapshot(lib), Hints()).files.getValue("module.yaml")
         existing.atomicWrite(text)
@@ -35,7 +35,7 @@ class OwnershipTest {
         assertEquals(text,existing.read())
     }
 
-    @Test fun sourceChangesInvalidateEarlierEvidenceAndKeepEditedCopiesSafe() = temporary { dir ->
+    @Test fun sourceChangesInvalidateEarlierEvidenceAndKeepEditedCopiesSafe(): Unit = temporary { dir ->
         val original = dir.child("src/main/kotlin/Foo.kt")
         original.atomicWrite("class Foo")
         val m = generate(dir,dir / "out",snapshot(lib),false)
@@ -53,7 +53,7 @@ class OwnershipTest {
         assertEquals("class LocalChange",copy.read())
     }
 
-    @Test fun outputCannotOverlapAnyModulesSourcesOrBuildState() = temporary { dir ->
+    @Test fun outputCannotOverlapAnyModulesSourcesOrBuildState(): Unit = temporary { dir ->
         val nested = lib.copy(path = ":lib",dir = "lib",file = "lib/build.gradle.kts")
         for (name in listOf("lib/src/main/kotlin/out","lib/build/results","lib/gradle/state",".git","src/nested")) {
             assertFails { generate(dir,dir / name,snapshot(root,nested),false) }
@@ -67,7 +67,7 @@ class OwnershipTest {
         }
     }
 
-    @Test fun newVerificationDiscardsPreviousResultsOnly() = temporary { dir ->
+    @Test fun newVerificationDiscardsPreviousResultsOnly(): Unit = temporary { dir ->
         val m = generate(dir,null,snapshot(lib),false)
         val output = listOf("verification.json", "result.json").map { m.metadata.child(it) }
         output.forEach { it.atomicWrite("stale") }
@@ -79,7 +79,7 @@ class OwnershipTest {
         assertEquals(m, loadMigration(dir, null))
     }
 
-    @Test fun conversionNeverReplacesBundledPluginEdits() = temporary { dir ->
+    @Test fun conversionNeverReplacesBundledPluginEdits(): Unit = temporary { dir ->
         val app = lib.copy(plugins = lib.plugins + "application", jvm = lib.jvm.copy(mainClass = "example.Main",
             distribution = ApplicationDistribution("tool","tool")))
         generate(dir,null,snapshot(app),false)
