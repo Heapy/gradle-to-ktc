@@ -39,6 +39,37 @@ def replay(root, command, execute):
     execute([*command, "unknown-command"], code=2)
 
 
+def windows_handles(root, installed, env):
+    """Only redirected input and logs should reach the Gradle process."""
+    import msvcrt
+    project = root / "handle check"
+    project.mkdir()
+    # Give the converter an inheritable handle that its wrapper must not receive.
+    # Compare paths since Windows may recycle the same handle number in the child.
+    sentinel = root / "caller-only.txt"
+    sentinel.touch()
+    (project / "check.py").write_text(
+        "import ctypes, sys\n"
+        "from pathlib import Path\n"
+        "buf = ctypes.create_unicode_buffer(32768)\n"
+        "handle = ctypes.c_void_p(int(sys.argv[1]))\n"
+        "ctypes.windll.kernel32.GetFinalPathNameByHandleW(handle, buf, len(buf), 0)\n"
+        "Path('observed.txt').write_text(buf.value, encoding='utf-8')\n", encoding="utf-8")
+    with sentinel.open("rb") as stream:
+        handle = msvcrt.get_osfhandle(stream.fileno())
+        os.set_handle_inheritable(handle, True)
+        startup = subprocess.STARTUPINFO()
+        startup.lpAttributeList = {"handle_list": [handle]}
+        (project / "gradlew.bat").write_text(
+            f'@echo off\n"{sys.executable}" check.py {handle}\nexit /b 83\n', encoding="utf-8")
+        probe = subprocess.run([installed, "inspect", project], env=env, cwd=root, startupinfo=startup,
+                               timeout=30, capture_output=True)
+    assert probe.returncode == 2 and b"Gradle exited 83" in probe.stderr, probe
+    observed = (project / "observed.txt").read_text(encoding="utf-8")
+    assert not observed.lower().endswith(sentinel.name), "A caller handle leaked to the wrapper"
+    print("PASS Windows child handle isolation")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("platform", choices=NATIVE)
@@ -106,6 +137,7 @@ def main():
         assert cached.read_bytes() == installed.read_bytes()
         if windows:
             assert execute(["pwsh", "-NoProfile", "-File", launcher[-1], "--version"]) == VERSION
+            windows_handles(root, installed, env)
         if args.export:
             args.export.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(installed, args.export)

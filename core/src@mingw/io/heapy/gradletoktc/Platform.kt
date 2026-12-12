@@ -32,17 +32,8 @@ internal actual object Platform {
                 security.ptr, OPEN_EXISTING.toUInt(), FILE_ATTRIBUTE_NORMAL.toUInt(), null)
             check(source != INVALID_HANDLE_VALUE) { "Cannot open process input" }
             try {
-                val startup = alloc<STARTUPINFOW>().apply {
-                    platform.posix.memset(ptr, 0, sizeOf<STARTUPINFOW>().convert())
-                    cb = sizeOf<STARTUPINFOW>().toUInt()
-                    dwFlags = STARTF_USESTDHANDLES.toUInt()
-                    hStdOutput = output
-                    hStdError = output
-                    hStdInput = source
-                }
                 val info = alloc<PROCESS_INFORMATION>()
-                check(CreateProcessW(null, line.wcstr.ptr, null, null, 1, 0u, null, cwd.toString().wcstr.ptr,
-                    startup.ptr, info.ptr) != 0) { "Cannot start ${args.first()} (Windows error ${GetLastError()})" }
+                start(line, cwd, source, output, info)
                 try {
                     check(WaitForSingleObject(info.hProcess, INFINITE) == WAIT_OBJECT_0)
                     val status = alloc<DWORDVar>()
@@ -55,6 +46,43 @@ internal actual object Platform {
             } finally { CloseHandle(source) }
         } finally { CloseHandle(output) }
     }
+
+    // A long-lived Gradle daemon must never retain the caller's output pipe.
+    // Constrain inheritance even when our own standard handles are inheritable.
+    private fun start(line: String, cwd: Path, input: HANDLE?, output: HANDLE?, info: PROCESS_INFORMATION) = memScoped {
+        val size = alloc<SIZE_TVar> { value = 0uL }
+        InitializeProcThreadAttributeList(null, 1u, 0u, size.ptr)
+        check(size.value > 0uL) { "Cannot size Windows handle list" }
+        val attributes: LPPROC_THREAD_ATTRIBUTE_LIST = allocArray<ByteVar>(size.value.toLong()).reinterpret()
+        check(InitializeProcThreadAttributeList(attributes, 1u, 0u, size.ptr) != 0) {
+            "Cannot initialize Windows handle list (${GetLastError()})"
+        }
+        try {
+            val handles = allocArray<HANDLEVar>(2)
+            handles[0] = input
+            handles[1] = output
+            check(UpdateProcThreadAttribute(attributes, 0u, PROC_THREAD_ATTRIBUTE_HANDLE_LIST.toULong(),
+                handles, (2 * sizeOf<HANDLEVar>()).toULong(), null, null) != 0) {
+                "Cannot configure Windows handle inheritance (${GetLastError()})"
+            }
+            val startup = alloc<STARTUPINFOEXW>().apply {
+                platform.posix.memset(ptr, 0, sizeOf<STARTUPINFOEXW>().convert())
+                lpAttributeList = attributes
+                StartupInfo.cb = sizeOf<STARTUPINFOEXW>().toUInt()
+                StartupInfo.dwFlags = STARTF_USESTDHANDLES.toUInt()
+                StartupInfo.hStdOutput = output
+                StartupInfo.hStdError = output
+                StartupInfo.hStdInput = input
+            }
+            check(CreateProcessW(null, line.wcstr.ptr, null, null, 1, EXTENDED_STARTUPINFO_PRESENT.toUInt(),
+                null, cwd.toString().wcstr.ptr, startup.StartupInfo.ptr, info.ptr) != 0) {
+                "Cannot start child process (Windows error ${GetLastError()})"
+            }
+        } finally {
+            DeleteProcThreadAttributeList(attributes)
+        }
+    }
+
     actual fun exit(code: Int): Nothing {
         ExitProcess(code.toUInt())
         error("unreachable")

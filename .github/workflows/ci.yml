@@ -222,12 +222,14 @@ jobs:
         run: |
           tar -xzf arm64-tests.tar.gz
           ./core_test.kexe
-      - name: Test release installers, skill and the installed CLI on a Gradle build
+      - name: Test the packaged installers and skill
         shell: bash
         run: |
-          binary="build/bin/gradle-to-ktc${{ matrix.extension }}"
-          python3 integration-tests/release.py "${{ matrix.platform }}" --assets build/release --export "$binary"
-          python3 integration-tests/run.py --binary "$binary" --case jvm
+          python3 integration-tests/release.py "${{ matrix.platform }}" --assets build/release \
+            --export "build/bin/gradle-to-ktc${{ matrix.extension }}"
+      - name: Convert and verify a Gradle build with the installed native CLI
+        shell: bash
+        run: python3 integration-tests/run.py --binary "build/bin/gradle-to-ktc${{ matrix.extension }}" --case jvm
       - name: Check the JVM fallback on Windows
         if: runner.os == 'Windows'
         run: python integration-tests/run.py --binary build/release/gradle-to-ktc.jar --case jvm
