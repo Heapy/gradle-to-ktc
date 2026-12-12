@@ -1,0 +1,4 @@
+interface:
+  display_name: "Gradle to Kotlin Toolchain"
+  short_description: "Migrate Gradle builds to KTC and verify the result"
+  default_prompt: "Use $gradle-to-ktc to migrate this build into a sibling directory, keep Gradle intact and verify the result."

@@ -1,11 +1,39 @@
 #!/usr/bin/env python3
-"""Regenerate checked-in KMP assets using only the standard library."""
+"""Regenerate checked-in KMP assets, launchers and plugin metadata."""
 import argparse
 import base64
-from pathlib import Path
+import json
 import textwrap
 
-root = Path(__file__).resolve().parents[1]
+from package import NAME, PLUGIN, ROOT as root, SKILL
+
+
+def plugin_manifests():
+    """Derive the host manifests and both catalogs from the portable plugin."""
+    data = json.loads((PLUGIN / "plugin.json").read_text(encoding="utf-8"))
+    if data["name"] != NAME:
+        raise SystemExit(f"Expected plugin name {NAME}")
+    common = {key: data[key] for key in (
+        "name", "version", "description", "author", "homepage", "repository", "license", "keywords"
+    )}
+    interface = data["extensions"]["com.openai"]["interface"]
+    entry = {key: data[key] for key in ("name", "version", "description", "keywords")}
+    entry["source"] = "./" + PLUGIN.relative_to(root).as_posix()
+    catalog = {"name": NAME, "owner": data["author"], "metadata": {
+        "description": data["description"], "version": data["version"],
+    }}
+    # Codex also accepts the Claude Code marketplace index.
+    return {
+        root / ".claude-plugin/marketplace.json": {**catalog, "plugins": [entry]},
+        root / ".junie-extension/marketplace.json": {**catalog, "extensions": [
+            {**entry, "author": data["author"], "homepage": data["homepage"]},
+        ]},
+        PLUGIN / ".claude-plugin/plugin.json": common,
+        PLUGIN / ".codex-plugin/plugin.json": {**common, "skills": "./skills/", "interface": interface},
+        PLUGIN / "extension.json": {"name": NAME, "description": data["description"]},
+    }
+
+
 output = root / 'core/src/io/heapy/gradletoktc/runtime/Assets.kt'
 parser = argparse.ArgumentParser()
 parser.add_argument('--check', action='store_true')
@@ -55,7 +83,7 @@ param(
 $Mode = 'Install'
 """
 windows_installer = parameters + powershell[powershell.index('$ErrorActionPreference'):]
-scripts = root / 'skills/gradle-to-ktc/scripts'
+scripts = SKILL / 'scripts'
 outputs = {
     output: source,
     root / 'install.sh': installer,
@@ -63,6 +91,8 @@ outputs = {
     scripts / 'run.sh': launcher,
     scripts / 'run.ps1': powershell,
 }
+for path, manifest in plugin_manifests().items():
+    outputs[path] = json.dumps(manifest, indent=2, ensure_ascii=False) + '\n'
 for target, content in outputs.items():
     if args.check:
         if not target.is_file() or target.read_text(encoding='utf-8') != content:

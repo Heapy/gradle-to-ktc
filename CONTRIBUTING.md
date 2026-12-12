@@ -23,6 +23,7 @@ The `repair` case creates a two-module project, confirms a test fails with a mis
 * Start with a focused regression test in `core/test`, a JVM filesystem test in `core/test@jvm` or a real build in `integration-tests/fixtures`. Keep conversion logic shared across targets.
 * For a change to the model, update the [exporter](exporter/model.gradle), [snapshot contract](core/src/io/heapy/gradletoktc/model/Snapshot.kt) and [replay example](docs/architecture.md) together. Reject unsupported semantics explicitly.
 * After editing embedded assets, wrappers, `run.sh` or `run.ps1`, run `python3 tools/embed.py`. Commit the generated changes. Review the original sources of encoded assets.
+* Edit the [migration skill](plugins/gradle-to-ktc/skills/gradle-to-ktc/SKILL.md) in the plugin. Both `npx` and the release ZIP use this tree. Bump the [portable manifest](plugins/gradle-to-ktc/plugin.json) version for plugin changes and run `python3 tools/embed.py`. It updates the host manifests and both marketplace indexes. Codex and Claude Code share the Claude marketplace index. Junie uses its own index.
 * Keep downloaded projects, logs, caches and credentials out of commits. The [project trials](integration-tests/ports/README.md) run separately from CI and execute pinned third-party builds.
 
 See [distribution](docs/distribution.md) for native builds, installer tests and the release process.

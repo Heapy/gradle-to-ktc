@@ -7,7 +7,7 @@ import shutil
 import tarfile
 import zipfile
 
-from package import NAME, NATIVE, ROOT, SKILL_FILES, TAG, TOOLS
+from package import NAME, NATIVE, ROOT, SKILL, SKILL_FILES, TAG, TOOLS
 
 PRODUCTS = sorted((*TOOLS, f"{NAME}.jar", f"{NAME}-skill.zip",
                    *(f"{NAME}-{platform}.tar.gz" for platform in NATIVE)))
@@ -45,7 +45,7 @@ def verify_artifacts(files):
     for name in TOOLS:
         require(files[name].read_bytes() == (ROOT / name).read_bytes(), f"Unexpected contents of {name}")
     with zipfile.ZipFile(files[NAME + "-skill.zip"]) as skill:
-        members = {f"{NAME}/{f}": ROOT / "skills" / NAME / f for f in SKILL_FILES}
+        members = {f"{NAME}/{f}": SKILL / f for f in SKILL_FILES}
         members.update({f"{NAME}/{f}": ROOT / f for f in ("LICENSE", "NOTICE")})
         require(sorted(skill.namelist()) == sorted(members), "Unexpected skill contents")
         for path, source in members.items():

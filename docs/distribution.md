@@ -1,6 +1,8 @@
 # Distribution
 
-The native CLI and JVM JAR embed the Gradle exporter, both KTC wrappers and the application plugin sources. The skill is distributed separately. It needs no agent-specific runtime. Use the same CLI for interactive work and CI.
+For an agent-assisted migration, [install the plugins or individual skills](../README.md#install-the-skills). The migration skill includes shell and PowerShell launchers. They fetch the native CLI on first use and leave your PATH unchanged. Kortex supplies the companion `kotlin-toolchain` skill.
+
+To run the converter by itself, use the same CLI as the skill or the JVM JAR. Both embed the Gradle exporter, KTC wrappers and application plugin sources.
 
 ## Install from a release
 
@@ -38,7 +40,9 @@ A checksum from the same source detects download corruption. To pin an archive i
 | `GRADLE_TO_KTC_INSTALL_DIR` | Installer destination, default `~/.local/bin` |
 | `XDG_CACHE_HOME` | Launcher cache parent, default `~/.cache` on Unix or `%LOCALAPPDATA%` on Windows |
 
-## Optional skill
+## Manual skill installation
+
+The [plugin](../plugins/gradle-to-ktc) and `npx` installation follow the repository's current skill. For a fixed release or offline transfer, use the skill ZIP from that release. Its instructions may be older than the ones on `main`. Install Kortex separately if needed.
 
 Verify `gradle-to-ktc-skill.zip` the same way, then extract the entire `gradle-to-ktc` folder under a skills directory recognized by your agent. This example uses `~/.agents/skills`. Use the corresponding location for your agent, with a new destination when upgrading.
 
@@ -58,7 +62,7 @@ Expand-Archive .\gradle-to-ktc-skill.zip -DestinationPath "$HOME\.agents\skills"
 & "$HOME\.agents\skills\gradle-to-ktc\scripts\run.ps1" --version
 ```
 
-You can also copy the checked-in [skill directory](../skills/gradle-to-ktc) directly. Both forms include the same launchers. Restart or reload skills in the host agent as needed.
+You can also copy the checked-in [skill directory](../plugins/gradle-to-ktc/skills/gradle-to-ktc) directly. Restart or reload skills in the host agent as needed. For a fully offline first run, supply an already verified local CLI or JAR and make the project's build dependencies available locally.
 
 ## Build a local release
 
@@ -92,7 +96,7 @@ XDG_CACHE_HOME="$PWD/build/launcher-cache" ./run.sh --version
 
 ## Publish a version
 
-1. Set the version in `model/Snapshot.kt`, `run.sh` and `run.ps1`. Update examples and write `docs/releases/vMAJOR.MINOR.PATCH.md`. Run `python3 tools/embed.py` and [the local checks](../CONTRIBUTING.md).
+1. Set the CLI version in `model/Snapshot.kt`, `run.sh` and `run.ps1`. Bump the [plugin version](../plugins/gradle-to-ktc/plugin.json) when shipping skill or launcher changes so hosts refresh their caches. Update examples and write `docs/releases/vMAJOR.MINOR.PATCH.md`. Run `python3 tools/embed.py` and [the local checks](../CONTRIBUTING.md).
 2. Push to `main` and wait for all [CI jobs](../.github/workflows/ci.yml) to pass. CI assembles the platform archives, JAR, skill, scripts, license and checksums into `release-bundle`. It tests the installers and runs a real Gradle migration on each platform.
 3. Tag that exact commit with the matching version and push the tag. The [release workflow](../.github/workflows/release.yml) requires a successful main-branch CI run on that commit. It rechecks the bundle, attests it and publishes the tested files with the release notes. If the artifact expired, rerun CI for the commit first.
 4. Download the release into an empty directory. Check `SHA256SUMS` and GitHub attestations, then try the published launchers with a new cache.

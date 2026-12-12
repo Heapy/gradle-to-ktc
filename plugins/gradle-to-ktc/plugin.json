@@ -1,0 +1,27 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "gradle-to-ktc",
+  "version": "0.1.0",
+  "description": "Convert a Gradle build to Kotlin Toolchain, repair generated configuration and compare tests and artifacts.",
+  "author": {
+    "name": "Heapy"
+  },
+  "homepage": "https://github.com/Heapy/gradle-to-ktc#readme",
+  "repository": "https://github.com/Heapy/gradle-to-ktc",
+  "license": "Apache-2.0",
+  "keywords": ["gradle", "kotlin", "ktc", "migration"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Gradle to Kotlin Toolchain",
+        "shortDescription": "Migrate Gradle builds to KTC",
+        "longDescription": "Generate a Kotlin Toolchain project alongside a Gradle build, fix configuration differences and compare tests and artifacts.",
+        "developerName": "Heapy",
+        "category": "Developer Tools",
+        "defaultPrompt": [
+          "Use $gradle-to-ktc:gradle-to-ktc to migrate this build into a sibling directory and verify it."
+        ]
+      }
+    }
+  }
+}

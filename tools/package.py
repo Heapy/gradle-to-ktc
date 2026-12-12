@@ -11,6 +11,8 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 NAME = "gradle-to-ktc"
+PLUGIN = ROOT / "plugins" / NAME
+SKILL = PLUGIN / "skills" / NAME
 NATIVE = {
     "macos-arm64": "_macos_linkMacosArm64Release/macos.kexe",
     "linux-x64": "_linux_linkLinuxX64Release/linux.kexe",
@@ -22,7 +24,7 @@ SOURCE = (ROOT / "core/src/io/heapy/gradletoktc/model/Snapshot.kt").read_text(en
 VERSION = re.search(r'const val VERSION = "([0-9]+\.[0-9]+\.[0-9]+)"', SOURCE)[1]
 TAG = "v" + VERSION
 TOOLS = ("run.sh", "run.ps1", "install.sh", "install.ps1", "LICENSE", "NOTICE")
-SKILL_FILES = ("SKILL.md", "scripts/run.sh", "scripts/run.ps1")
+SKILL_FILES = ("SKILL.md", "agents/openai.yaml", "scripts/run.sh", "scripts/run.ps1")
 
 
 def checksum(file):
@@ -56,9 +58,8 @@ def tools(out):
         if target.suffix == ".sh":
             target.chmod(0o755)
         checksum(target)
-    skill = ROOT / "skills" / NAME
     package = out / f"{NAME}-skill.zip"
-    members = [(skill / file, file) for file in SKILL_FILES]
+    members = [(SKILL / file, file) for file in SKILL_FILES]
     members.extend((ROOT / file, file) for file in ("LICENSE", "NOTICE"))
     with zipfile.ZipFile(package, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         for file, relative in members:

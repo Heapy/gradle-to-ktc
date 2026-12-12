@@ -4,11 +4,67 @@
 [![Release](https://img.shields.io/github/v/release/Heapy/gradle-to-ktc)](https://github.com/Heapy/gradle-to-ktc/releases/latest)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
-Convert a Gradle project to [Kotlin Toolchain](https://github.com/JetBrains/kotlin-toolchain) (KTC) and check what changed. The CLI reads the build through the project's own Gradle wrapper, writes KTC configuration and compares tests, dependencies and artifacts. You can keep both builds side by side while you work through differences.
+Migrate a Gradle project to [Kotlin Toolchain](https://github.com/JetBrains/kotlin-toolchain) (KTC) with your coding agent. Keep both builds side by side and see which tests, dependencies and artifacts match.
 
-The CLI runs on its own. An [optional skill](skills/gradle-to-ktc/SKILL.md) helps your existing coding agent review diagnostics, edit the generated build and rerun verification.
+The [gradle-to-ktc skill](plugins/gradle-to-ktc/skills/gradle-to-ktc/SKILL.md) downloads the CLI and runs the migration. Your agent uses [Kortex's kotlin-toolchain skill](https://github.com/Heapy/kortex/tree/main/plugins/kortex/skills/kotlin-toolchain) to fix KTC settings, dependencies and plugins. For scripts and CI, use the [standalone CLI](#standalone-cli).
 
-## Install
+## Install the skills
+
+Choose **one** installation method. The [plugins](#agent-plugins) include the Kortex suite. With [npx](#individual-skills-with-npx) you can install just the two skills. If you already have `kotlin-toolchain`, skip the Kortex commands.
+
+### Agent plugins
+
+Run the commands for your agent. Each host keeps the plugins in its own cache.
+
+**Codex** — run in your terminal.
+
+```sh
+codex plugin marketplace add Heapy/kortex
+codex plugin add kortex@kortex
+codex plugin marketplace add Heapy/gradle-to-ktc
+codex plugin add gradle-to-ktc@gradle-to-ktc
+```
+
+**Claude Code** — run inside Claude Code.
+
+```text
+/plugin marketplace add Heapy/kortex
+/plugin install kortex@kortex
+/plugin marketplace add Heapy/gradle-to-ktc
+/plugin install gradle-to-ktc@gradle-to-ktc
+```
+
+**Junie** — run inside Junie.
+
+```text
+/extensions marketplace add Heapy/kortex
+/extensions install kortex
+/extensions marketplace add Heapy/gradle-to-ktc
+/extensions install gradle-to-ktc
+```
+
+### Individual skills with npx
+
+With Node.js installed, run the [Skills CLI](https://skills.sh/docs/cli) in your terminal and select your agent. The `-g` flag installs the two skills for your user account. Omit it for a project-only install.
+
+```sh
+npx skills add Heapy/kortex --skill kotlin-toolchain -g
+npx skills add Heapy/gradle-to-ktc --skill gradle-to-ktc -g
+```
+
+## Migrate a project
+
+Open a **trusted** Gradle project in your agent. Start a new session if necessary to load the skills. You need a working Gradle wrapper, a compatible JDK and any SDKs your build uses. Even a live dry run evaluates Gradle code.
+
+> Use gradle-to-ktc to migrate this project into a new sibling directory. Keep the Gradle build intact. Use kotlin-toolchain to fix the generated configuration, rerun verification and report what passed, what changed and what remains unverified.
+
+With the plugins you can also start the request with `$gradle-to-ktc:gradle-to-ktc` in Codex or `/gradle-to-ktc:gradle-to-ktc` in Claude Code.
+
+On first use the skill verifies the CLI's SHA-256 digest and caches the executable. Automatic download works on Linux with glibc (x64 or ARM64), macOS on Apple silicon and Windows x64. On other hosts, give the agent the path to the [JAR](#standalone-cli) and use Java 17 or newer.
+
+The CLI reads the Gradle model through your wrapper and writes a KTC project. Your agent can then repair the generated files and compare both builds. Review the [verification coverage](#what-verification-covers) and any remaining blockers before retiring Gradle.
+
+## Standalone CLI
 
 Choose a [v0.1.0 download](https://github.com/Heapy/gradle-to-ktc/releases/tag/v0.1.0). Each file has a SHA-256 checksum. Extract the native executable and put it on your PATH, or use the JAR with Java 17 or newer.
 
@@ -21,9 +77,9 @@ Choose a [v0.1.0 download](https://github.com/Heapy/gradle-to-ktc/releases/tag/v
 
 Prefer a script? See [installers, checksum verification and offline setup](docs/distribution.md). The native packages are unsigned by Apple and Microsoft.
 
-## Convert a project
+### Convert and verify
 
-Start at the root of a **trusted** Gradle build with a working wrapper and matching JDK. Android projects also need their SDK. Inspection and live conversion run Gradle code, including during a dry run. Verification runs both builds and their tests.
+Run these commands at the root of a trusted Gradle build. Verification runs both builds and their tests.
 
 ```sh
 gradle-to-ktc convert . --out ../ktc-copy --dry-run
@@ -40,12 +96,6 @@ Open `../ktc-copy/.gradle-to-ktc/` to investigate a difference.
 - After editing the generated build, run `verify` again. Conversion refuses to overwrite edited files. To regenerate from changed inputs, use a fresh destination.
 
 For a reproducible plan, save `gradle-to-ktc inspect .` as UTF-8 JSON, then pass `--from-snapshot FILE` to `convert`. Replay reads the source tree and skips Gradle execution. Treat snapshots and reports as private until reviewed.
-
-## Use with an agent
-
-Unpack the [skill ZIP](https://github.com/Heapy/gradle-to-ktc/releases/download/v0.1.0/gradle-to-ktc-skill.zip) in your agent's skills directory. The folder contains `SKILL.md` and versioned shell and PowerShell launchers. The skill can also use an installed CLI. Try this request in the project.
-
-> Use gradle-to-ktc to port this build into a sibling directory. Keep the Gradle project intact, fix the generated configuration where possible, and show me the checks that passed and any remaining blockers.
 
 ## What verification covers
 

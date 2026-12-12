@@ -84,7 +84,9 @@ Compiler options also affect the produced API. The JVM module name participates 
 
 ## Repair and recheck
 
-The [optional skill](../skills/gradle-to-ktc/SKILL.md) guides the agent already working in the project. The CLI has no model dependency or credentials. A user or agent can edit the generated configuration directly. The verifier checks the bundled launcher before each invocation, reruns the builds and records the differences. Measured parity and blocking translation diagnostics are reported separately. Both must be clear for an overall success.
+The [migration skill](../plugins/gradle-to-ktc/skills/gradle-to-ktc/SKILL.md) guides the agent already working in the project. Its launcher downloads a versioned CLI and verifies the archive before extraction. Kortex's [kotlin-toolchain skill](https://github.com/Heapy/kortex/tree/main/plugins/kortex/skills/kotlin-toolchain) helps the agent interpret the generated wrapper version and repair settings or build logic. The CLI runs independently of the agent and needs no model credentials.
+
+After editing the generated configuration, rerun `verify` against the same output directory. The verifier checks the bundled launcher before each invocation, reruns the builds and records the differences. Measured parity and blocking translation diagnostics are reported separately. Both must be clear for an overall success.
 
 Each generated file is replaced atomically. An interrupted multi-file write can still leave a partial migration. Conversion refuses to replace conflicting files or edited output. Use a new destination to regenerate and review changes side by side.
 
