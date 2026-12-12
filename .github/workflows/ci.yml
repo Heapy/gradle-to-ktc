@@ -9,6 +9,8 @@ permissions:
 
 env:
   PYTHONUTF8: '1'
+  # Use the same Maven Central endpoint as Gradle.
+  KOTLIN_DEFAULT_MAVEN_CENTRAL_URL: https://repo.maven.apache.org/maven2
 
 jobs:
   jvm:
@@ -23,6 +25,8 @@ jobs:
       - uses: Heapy/setup-ktc@3ff82d156e51f2a9a5f6d64efe12c3edb7640127 # v1.1.2
         with:
           version: auto
+          cache-key-suffix: jvm
+          cache-konan: 'false'
       - name: Check generated files, wrapper and launchers
         run: |
           python3 tools/embed.py --check
@@ -49,26 +53,19 @@ jobs:
   integration:
     needs: jvm
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 45
     strategy:
       fail-fast: false
+      max-parallel: 3
       matrix:
-        case: [jvm, groovy]
-        gradle: ['8.14.5', '9.9.3']
         include:
-          - case: java
+          - cases: java
             gradle: '7.6.4'
-          - case: root-app
+          - cases: jvm groovy root-app
             gradle: '8.14.5'
-          - case: kmp
+          - cases: jvm groovy repair diagnostics
             gradle: '9.9.3'
-          - case: android
-            gradle: '9.9.3'
-          - case: kmp-android
-            gradle: '9.9.3'
-          - case: repair
-            gradle: '9.9.3'
-          - case: diagnostics
+          - cases: kmp android kmp-android
             gradle: '9.9.3'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -79,17 +76,26 @@ jobs:
       - uses: Heapy/setup-ktc@3ff82d156e51f2a9a5f6d64efe12c3edb7640127 # v1.1.2
         with:
           version: auto
+          cache-key-suffix: jvm
+          cache-konan: 'false'
           cache-read-only: 'true'
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: jvm-and-skill
           path: build/fixture
-      - if: contains(matrix.case, 'android')
+      - if: contains(matrix.cases, 'android')
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"'
-      - name: Convert the fixture and compare real builds
+      - name: Convert fixtures and compare real builds
         shell: bash
+        env:
+          CASES: ${{ matrix.cases }}
         run: |
-          python3 integration-tests/run.py --binary build/fixture/gradle-to-ktc.jar --case "${{ matrix.case }}" --gradle "${{ matrix.gradle }}"
+          read -ra fixtures <<< "$CASES"
+          for fixture in "${fixtures[@]}"; do
+            echo "::group::$fixture on Gradle ${{ matrix.gradle }}"
+            python3 integration-tests/run.py --binary build/fixture/gradle-to-ktc.jar --case "$fixture" --gradle "${{ matrix.gradle }}"
+            echo "::endgroup::"
+          done
 
   native:
     runs-on: ${{ matrix.runner }}
