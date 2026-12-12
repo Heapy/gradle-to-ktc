@@ -235,5 +235,5 @@ jobs:
         shell: bash
         run: python3 integration-tests/run.py --binary "build/bin/gradle-to-ktc${{ matrix.extension }}" --case jvm
       - name: Check the JVM fallback on Windows
-        if: runner.os == 'Windows'
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
         run: python integration-tests/run.py --binary build/release/gradle-to-ktc.jar --case jvm

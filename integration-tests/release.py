@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 from package import NAME, NATIVE, TAG, TOOLS, VERSION, native, tools
 
 
-def replay(root, command, execute):
+def replay(root, command, execute, source_name="Sample.kt"):
     """Check argument forwarding and the documented example without a Gradle wrapper."""
     guide = (ROOT / "docs/architecture.md").read_text(encoding="utf-8")
     example = guide.split("```json\n", 1)[1].split("\n```", 1)[0]
@@ -25,7 +25,7 @@ def replay(root, command, execute):
     snapshot.write_text(example, encoding="utf-8")
     source = root / "Gradle project"
     target = root / "KTC project"
-    file = Path("src/main/kotlin/Sample.kt")
+    file = Path("src/main/kotlin") / source_name
     (source / file).parent.mkdir(parents=True)
     (source / file).write_bytes(b"package example\nclass Sample\n")
     convert = [*command, "convert", source, "--from-snapshot", snapshot, "--out", target, "--json"]
@@ -33,6 +33,7 @@ def replay(root, command, execute):
     assert not target.exists()
     assert json.loads(execute(convert)) == plan
     assert plan["modules"][0]["product"] == "jvm/lib"
+    assert file.as_posix() in {copy["from"] for copy in plan["copies"]}
     assert (target / file).read_bytes() == (source / file).read_bytes()
     assert "com.squareup.okio:okio:3.18.2" in (target / "module.yaml").read_text(encoding="utf-8")
     assert (target / "kotlin.bat").is_file() and os.access(target / "kotlin", os.X_OK)
@@ -128,6 +129,10 @@ def main():
         execute(installer)
         assert execute([installed, "--version"]) == VERSION
         replay(root / "installed binary", [installed], execute)
+        if args.assets:
+            jar = args.assets.resolve() / f"{NAME}.jar"
+            replay(root / "JVM encoding", ["java", "-Dfile.encoding=US-ASCII", "-jar", jar], execute,
+                   source_name="Grüße.kt")
         assert execute([*skill_launcher, "--version"], XDG_CACHE_HOME=str(root / "skill cache")) == VERSION
         replay(root / "agent skill", skill_launcher, execute)
         assert execute([*launcher, "--version"]) == VERSION
