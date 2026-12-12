@@ -100,6 +100,9 @@ jobs:
   native:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
+    env:
+      # KTC keys compiler downloads by URL. Keep the native cache on its original endpoint.
+      KOTLIN_DEFAULT_MAVEN_CENTRAL_URL: https://repo1.maven.org/maven2
     strategy:
       fail-fast: false
       matrix:
@@ -209,7 +212,8 @@ jobs:
       - uses: Heapy/setup-ktc@3ff82d156e51f2a9a5f6d64efe12c3edb7640127 # v1.1.2
         with:
           version: auto
-          cache-read-only: 'true'
+          cache-key-suffix: jvm
+          cache-konan: 'false'
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: release-bundle
