@@ -1,0 +1,10 @@
+tasks:
+  generate:
+    action: !port.kwasm.writeStackChecks
+      settings: ${pluginSettings}
+      output: ${taskOutputDir}
+
+generated:
+  sources:
+    - language: kotlin
+      directory: ${tasks.generate.action.output}

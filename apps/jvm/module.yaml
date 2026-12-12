@@ -1,0 +1,8 @@
+product: jvm/app
+
+dependencies:
+  - //core
+
+settings:
+  jvm:
+    release: 17

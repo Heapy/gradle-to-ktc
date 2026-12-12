@@ -1,0 +1,16 @@
+gradle-to-ktc
+
+The Kotlin Toolchain 0.15.0 wrappers (kotlin, kotlin.bat) are
+Copyright 2000-2026 JetBrains s.r.o. and contributors, Apache-2.0.
+
+The Gradle wrapper in integration-tests/wrapper comes from Gradle 9.9.3,
+Copyright the original authors, Apache-2.0.
+
+The embedded application distribution plugin is from Heapy/ktc-application
+v0.2.2, Apache-2.0. See third-party/ktc-application/UPSTREAM and LICENSE.
+Its source and license accompany generated projects that use the plugin.
+
+This software includes the Kotlin standard library and kotlinx.serialization
+(JetBrains, Apache-2.0) and Okio (Square, Apache-2.0).
+The executable JAR also includes JetBrains annotations and the Spring Boot
+loader (Apache-2.0). See META-INF/NOTICE.txt in the JAR.

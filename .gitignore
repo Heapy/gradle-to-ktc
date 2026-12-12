@@ -1,0 +1,9 @@
+/build/
+/port-results/
+**/.gradle/
+**/.kotlin/
+**/.gradle-to-ktc/
+.idea/
+.DS_Store
+*.iml
+__pycache__/

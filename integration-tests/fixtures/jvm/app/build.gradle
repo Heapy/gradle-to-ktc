@@ -1,0 +1,12 @@
+plugins {
+    id 'org.jetbrains.kotlin.jvm'
+    id 'application'
+}
+kotlin { jvmToolchain(17) }
+dependencies { implementation project(':core') }
+version = '1.2.3'
+application {
+    mainClass = 'example.app.MainKt'
+    applicationName = 'greeter'
+    applicationDefaultJvmArgs = ['-Dsample.message=hello world']
+}

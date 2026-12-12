@@ -1,0 +1,13 @@
+tasks:
+  modularJar:
+    action: !port.jpms.modularJar
+      settings: ${pluginSettings}
+      version: ${module.settings.publishing.version}
+      artifactId: ${module.settings.publishing.artifactId}
+      descriptor: ${module.rootDir}/jpms/module-info.java
+      compileClasspath: ${module.compileClasspath}
+      jar: ${module.jar}
+      output: ${taskOutputDir}
+
+commands:
+  - modularJar

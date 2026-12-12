@@ -1,0 +1,226 @@
+name: CI
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUTF8: '1'
+
+jobs:
+  jvm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: Heapy/setup-ktc@3ff82d156e51f2a9a5f6d64efe12c3edb7640127 # v1.1.2
+        with:
+          version: auto
+      - name: Check generated files, wrapper and launchers
+        run: |
+          python3 tools/embed.py --check
+          python3 -m unittest discover -s tools
+          python3 -m unittest discover -s integration-tests/ports
+          shellcheck run.sh install.sh
+          echo "621008afc4f5d59357fcf06ffa644dd5aade5e091bdc363742710445f73cdaf8  integration-tests/wrapper/gradle/wrapper/gradle-wrapper.jar" | sha256sum --check
+      - name: Run JVM suite and check JUnit discovery
+        shell: bash
+        run: |
+          ./kotlin test -m core -p jvm 2>&1 | tee build-tests.log
+          grep -q '^Passed ' build-tests.log
+          if grep -F 'will not be executed' build-tests.log; then exit 1; fi
+      - run: ./kotlin package -m jvm
+      - run: |
+          python3 tools/package.py jvm --out build/packages
+          python3 tools/package.py tools --out build/packages
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: jvm-and-skill
+          path: build/packages
+          if-no-files-found: error
+
+  integration:
+    needs: jvm
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [jvm, groovy]
+        gradle: ['8.14.5', '9.9.3']
+        include:
+          - case: java
+            gradle: '7.6.4'
+          - case: root-app
+            gradle: '8.14.5'
+          - case: kmp
+            gradle: '9.9.3'
+          - case: android
+            gradle: '9.9.3'
+          - case: kmp-android
+            gradle: '9.9.3'
+          - case: repair
+            gradle: '9.9.3'
+          - case: diagnostics
+            gradle: '9.9.3'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: Heapy/setup-ktc@3ff82d156e51f2a9a5f6d64efe12c3edb7640127 # v1.1.2
+        with:
+          version: auto
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: jvm-and-skill
+          path: build/fixture
+      - if: contains(matrix.case, 'android')
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"'
+      - name: Convert the fixture and compare real builds
+        shell: bash
+        run: |
+          python3 integration-tests/run.py --binary build/fixture/gradle-to-ktc.jar --case "${{ matrix.case }}" --gradle "${{ matrix.gradle }}"
+
+  native:
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-26
+            module: macos
+            target: macosArm64
+            platform: macos-arm64
+          - runner: ubuntu-24.04
+            module: linux
+            target: linuxX64
+            platform: linux-x64
+          - runner: ubuntu-24.04
+            module: linux
+            target: linuxArm64
+            platform: linux-arm64
+          - runner: windows-2025
+            module: windows
+            target: mingwX64
+            platform: windows-x64
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: Heapy/setup-ktc@3ff82d156e51f2a9a5f6d64efe12c3edb7640127 # v1.1.2
+        with:
+          version: auto
+      - if: runner.os != 'Windows' && matrix.platform != 'linux-arm64'
+        run: ./kotlin test -m core -p "${{ matrix.target }}"
+      - if: matrix.platform == 'linux-arm64'
+        run: |
+          ./kotlin task :core:linkLinuxArm64TestDebug
+          tar -czf arm64-tests.tar.gz -C build/tasks/_core_linkLinuxArm64TestDebug core_test.kexe
+      - if: matrix.platform == 'linux-arm64'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: arm64-tests
+          path: arm64-tests.tar.gz
+          retention-days: 1
+          if-no-files-found: error
+      - if: runner.os != 'Windows'
+        run: ./kotlin build -m "${{ matrix.module }}" -p "${{ matrix.target }}" -v release
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: .\kotlin.bat test -m core -p mingwX64
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: .\kotlin.bat build -m windows -p mingwX64 -v release
+      - shell: bash
+        run: python3 tools/package.py "${{ matrix.platform }}" --out build/native
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: native-${{ matrix.platform }}
+          path: build/native
+          if-no-files-found: error
+
+  bundle:
+    needs: [jvm, native]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: native-*
+          path: artifacts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: jvm-and-skill
+          path: artifacts/jvm-and-skill
+      - name: Validate release contents, checksums and version
+        run: |
+          python3 tools/assemble.py artifacts --out publish
+          python3 tools/assemble.py publish --tag "v$(java -jar publish/gradle-to-ktc.jar --version)"
+          (cd publish && sha256sum --check SHA256SUMS)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: release-bundle
+          path: publish
+          if-no-files-found: error
+
+  smoke:
+    needs: bundle
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-26
+            platform: macos-arm64
+          - runner: ubuntu-24.04
+            platform: linux-x64
+          - runner: ubuntu-24.04-arm
+            platform: linux-arm64
+          - runner: windows-2025
+            platform: windows-x64
+            extension: .exe
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: Heapy/setup-ktc@3ff82d156e51f2a9a5f6d64efe12c3edb7640127 # v1.1.2
+        with:
+          version: auto
+          cache-read-only: 'true'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: release-bundle
+          path: build/release
+      - if: matrix.platform == 'linux-arm64'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: arm64-tests
+      - if: matrix.platform == 'linux-arm64'
+        run: |
+          tar -xzf arm64-tests.tar.gz
+          ./core_test.kexe
+      - name: Test release installers, skill and the installed CLI on a Gradle build
+        shell: bash
+        run: |
+          binary="build/bin/gradle-to-ktc${{ matrix.extension }}"
+          python3 integration-tests/release.py "${{ matrix.platform }}" --assets build/release --export "$binary"
+          python3 integration-tests/run.py --binary "$binary" --case jvm
+      - name: Check the JVM fallback on Windows
+        if: runner.os == 'Windows'
+        run: python integration-tests/run.py --binary build/release/gradle-to-ktc.jar --case jvm

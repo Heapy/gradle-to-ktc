@@ -1,0 +1,63 @@
+name: Release
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency: release-${{ github.ref }}
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Find the successful main CI run for this exact commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run_id=$(gh run list --workflow ci.yml --event push --branch main --commit "$GITHUB_SHA" \
+            --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          test -n "$run_id" || { echo "No successful main CI for $GITHUB_SHA"; exit 1; }
+          gh run download "$run_id" --name release-bundle --dir publish
+          python3 tools/assemble.py publish --tag "$GITHUB_REF_NAME"
+          (cd publish && sha256sum --check SHA256SUMS)
+          test -s "docs/releases/$GITHUB_REF_NAME.md"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: verified-release
+          path: |
+            publish/
+            docs/releases/${{ github.ref_name }}.md
+          if-no-files-found: error
+
+  publish:
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: verified-release
+      - name: Record GitHub build provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: publish/*
+          create-storage-record: false
+      - name: Publish the tested bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd publish && sha256sum --check SHA256SUMS)
+          gh release create "$GITHUB_REF_NAME" publish/* --verify-tag \
+            --repo "$GITHUB_REPOSITORY" --title "gradle-to-ktc $GITHUB_REF_NAME" \
+            --notes-file "docs/releases/$GITHUB_REF_NAME.md"

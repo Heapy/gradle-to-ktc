@@ -1,0 +1,452 @@
+// Injected into one invocation of the source wrapper. No build script or user-home installation.
+import groovy.json.JsonOutput
+import org.gradle.api.artifacts.ProjectDependency
+import org.gradle.api.artifacts.ExternalModuleDependency
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.repositories.MavenArtifactRepository
+import org.gradle.api.attributes.Category
+import org.gradle.api.tasks.testing.Test
+import org.gradle.jvm.tasks.Jar
+
+if (gradle.parent != null) return
+
+// No Gradle/KGP/AGP classes cross the JSON boundary. Plugin classes are loaded by
+// the build, not the init-script classloader. Read optional capabilities by name.
+def opt = { object, String name ->
+    if (object == null) return null
+    try {
+        def value = object."$name"
+        return value instanceof org.gradle.api.provider.Provider ? value.orNull : value
+    } catch (MissingPropertyException ignored) {
+        return null
+    }
+}
+def rel = { File root, File child -> root.toPath().toAbsolutePath().normalize()
+    .relativize(child.toPath().toAbsolutePath().normalize()).toString().replace('\\', '/') ?: '.' }
+def major = { v ->
+    def text = v?.toString()?.replaceFirst('^1\\.', '')
+    return text?.isInteger() ? text.toInteger() : null
+}
+def nativeName = { target ->
+    def words = target.konanTarget.name.toLowerCase(Locale.ROOT).split('_')
+    // Konan calls this family ANDROID_*, while KTC separates Android/JVM and Android Native.
+    def family = words[0] == 'android' ? 'androidNative' : words[0]
+    family + words.drop(1).collect { it.capitalize() }.join('')
+}
+def sdk = { value -> value instanceof Number ? value.intValue() : major(opt(value,'apiLevel') ?: value) }
+def secret = ~/(?i)(password|passwd|secret|credential|token|key(store)?[._-]?(pass|pwd|value)?=|authorization|signature|bearer\s|:\/\/[^\/\s]+@)/
+def safe = { String input, concerns ->
+    if (secret.matcher(input).find()) {
+        concerns.add('A sensitive option was withheld. Configure it out of band.')
+        return false
+    }
+    true
+}
+def strings = { values, concerns -> (values ?: []).collect { it.toString() }.findAll { safe(it, concerns) } }
+def repoUrl = { r ->
+    if (!(r instanceof MavenArtifactRepository)) return 'unsupported'
+    def uri = r.url
+    if (uri.scheme == 'file') return r.name == 'MavenLocal' ? 'mavenLocal' : 'local-file'
+    if (uri.userInfo || uri.query || uri.fragment || !(uri.scheme in ['https','http'])) return 'restricted'
+    uri.toString().replaceAll('/+$','')
+}
+def settingsRepos = []
+def repoMode = 'PREFER_PROJECT'
+gradle.settingsEvaluated { settings ->
+    def drm = opt(settings,'dependencyResolutionManagement')
+    if (drm != null) {
+        repoMode = opt(drm,'repositoriesMode')?.toString()
+        settingsRepos = drm.repositories.collect(repoUrl)
+    }
+}
+def knownPlugins = [
+    'org.jetbrains.kotlin.jvm','org.jetbrains.kotlin.android','org.jetbrains.kotlin.multiplatform',
+    'org.jetbrains.kotlin.js','org.jetbrains.kotlin.plugin.serialization','org.jetbrains.kotlin.plugin.compose',
+    'org.jetbrains.kotlin.plugin.spring','org.jetbrains.kotlin.plugin.jpa','org.jetbrains.kotlin.plugin.lombok',
+    'org.jetbrains.kotlin.plugin.allopen','org.jetbrains.kotlin.plugin.noarg','org.jetbrains.kotlin.plugin.power-assert',
+    'org.jetbrains.kotlin.kapt','org.jetbrains.kotlin.plugin.parcelize','org.jetbrains.kotlinx.rpc.plugin',
+    'java','java-library','java-platform','application','maven-publish','signing','java-test-fixtures',
+    'com.android.application','com.android.library','com.android.kotlin.multiplatform.library',
+    'com.android.dynamic-feature','com.google.devtools.ksp','org.jetbrains.compose','org.springframework.boot',
+    'io.ktor.plugin','org.jetbrains.dokka','org.jetbrains.kotlinx.kover','com.diffplug.spotless',
+    'org.jlleitschuh.gradle.ktlint','org.jmailen.kotlinter','io.gitlab.arturbosch.detekt','dev.detekt',
+    'com.google.cloud.tools.jib','app.cash.sqldelight','com.gradleup.shadow','com.github.johnrengelman.shadow',
+    'org.jetbrains.kotlinx.binary-compatibility-validator','me.champeau.jmh','jacoco','io.quarkus'
+]
+def captureCompiler = { options, concerns ->
+    if (options == null) return [:]
+    def args = strings(opt(options,'freeCompilerArgs'),concerns)
+    def jvmDefault = opt(opt(options,'jvmDefault'),'compilerArgument')
+    if (jvmDefault != null && !args.any { it.startsWith('-jvm-default=') || it.startsWith('-Xjvm-default=') })
+        args << "-jvm-default=$jvmDefault".toString()
+    [language:opt(opt(options,'languageVersion'),'version'), api:opt(opt(options,'apiVersion'),'version'),
+     warningsAsErrors:opt(options,'allWarningsAsErrors') ?: false, suppressWarnings:opt(options,'suppressWarnings') ?: false,
+     progressive:opt(options,'progressiveMode') ?: false, javaParameters:opt(options,'javaParameters') ?: false,
+     optIns:strings(opt(options,'optIn'),concerns), args:args]
+}
+def catalogKeys = { p ->
+    def index = [:].withDefault { [] }
+    def catalogs = p.extensions.findByName('versionCatalogs')
+    if (catalogs != null && catalogs.catalogNames.contains('libs')) {
+        def libs = catalogs.named('libs')
+        libs.libraryAliases.each { key ->
+            def dep = libs.findLibrary(key).get().get()
+            index[[dep.group,dep.name,dep.version]] << key
+        }
+    }
+    index
+}
+def declared = { p, names, concerns ->
+    def aliases = catalogKeys(p)
+    def entries = []
+    names.sort().each { name ->
+        def c = p.configurations.findByName(name)
+        if (c == null) return
+        if (c.dependencyConstraints.any { it.group != 'org.jetbrains.kotlin' }) concerns << "Inspect dependency constraints on $name"
+        if (!c.excludeRules.empty) concerns << "Reproduce configuration exclusions on $name"
+        c.dependencies.each { d ->
+            def issues = []
+            def item = [configuration:name,issues:issues]
+            if (d instanceof ProjectDependency) {
+                // ProjectDependency.path was introduced in Gradle 8.11.
+                item.project = opt(d,'path') ?: d.dependencyProject.path
+            } else if (d instanceof ExternalModuleDependency) {
+                def coord = [d.group,d.name,d.version].findAll { it != null && it != '' }.join(':')
+                def candidates = aliases[[d.group,d.name,d.version]]
+                if (d.artifacts.empty && candidates.size() == 1) item.alias = candidates.first()
+                if (d.artifacts.size() > 1) issues << 'multiple artifacts'
+                if (!d.artifacts.empty) {
+                    def artifact = d.artifacts.first()
+                    if (artifact.classifier) coord += ':' + artifact.classifier
+                    if (artifact.extension && artifact.extension != 'jar') coord += '@' + artifact.extension
+                }
+                if (!d.group || !safe(coord,concerns)) issues << 'unusable coordinates'
+                else item.coordinate = coord
+                if (d.versionConstraint.strictVersion || d.versionConstraint.preferredVersion ||
+                    !d.versionConstraint.rejectedVersions.empty || d.changing || d.force) issues << 'rich or changing version'
+            } else {
+                issues << 'file or non-Maven dependency'
+            }
+            if (d instanceof org.gradle.api.artifacts.ModuleDependency) {
+                item.category = d.attributes.getAttribute(Category.CATEGORY_ATTRIBUTE)?.name
+                if (!d.excludeRules.empty) issues << 'exclusions'
+                if (!d.transitive) issues << 'transitive=false'
+                if (d.targetConfiguration) issues << 'custom target configuration'
+                if (opt(d,'capabilitySelectors')) issues << 'capability selection'
+            }
+            entries << item
+        }
+    }
+    entries
+}
+def inspectProject = { p ->
+    def concerns = [] as Set
+    def plugins = knownPlugins.findAll { p.pluginManager.hasPlugin(it) }
+    def classes = p.plugins.collect { it.class.name.replaceAll('_Decorated$','') }.unique().sort()
+    def kmp = plugins.contains('org.jetbrains.kotlin.multiplatform')
+    def kotlin = p.extensions.findByName('kotlin')
+    def java = p.extensions.findByName('java')
+    def android = p.extensions.findByName('android')
+    def app = p.extensions.findByName('application')
+    def kgp = plugins.findAll { it.startsWith('org.jetbrains.kotlin.') }
+        .findResult { opt(p.plugins.findPlugin(it),'pluginVersion') }
+    def targetMap = [:]
+    def members = [:].withDefault { [] as Set }
+    if (kmp) {
+        kotlin.targets.each { t ->
+            def type = t.platformType.toString()
+            if (type == 'common') return
+            def platform = type
+            if (type == 'native') platform = nativeName(t)
+            if (type == 'androidJvm') { platform = 'android'; android = android ?: t }
+            if (type == 'wasm') platform = opt(t,'wasmTargetType').toString().toLowerCase().contains('wasi') ? 'wasmWasi' : 'wasmJs'
+            targetMap[t.name] = platform
+            t.compilations.each { comp -> comp.allKotlinSourceSets.each { src -> members[src.name] << platform } }
+            if (type == 'native' && t.binaries.any { it.outputKind.toString() != 'TEST' })
+                concerns << "Native binaries on ${t.name} need their own products or framework settings"
+        }
+    }
+    def androidApp = plugins.contains('com.android.application')
+    def isAndroid = androidApp || plugins.contains('com.android.library')
+    def jvmName = targetMap.find { it.value == 'jvm' }?.key ?: 'jvm'
+    def jvmTask = p.tasks.findByName(kmp ? 'compileKotlin'+jvmName.capitalize() : isAndroid ? 'compileDebugKotlin' : 'compileKotlin')
+    def javaTask = p.tasks.findByName(kmp ? 'compileJava'+jvmName.capitalize() : 'compileJava')
+    def options = opt(jvmTask, 'compilerOptions') ?: opt(kotlin, 'compilerOptions')
+    def testOptions = opt(p.tasks.findByName(kmp ? 'compileTestKotlin'+jvmName.capitalize() : isAndroid ? 'compileDebugUnitTestKotlin' : 'compileTestKotlin'),'compilerOptions')
+    // AGP injects absolute SDK paths and internal flags into the unit test task.
+    def test = isAndroid ? null : p.tasks.findByName(kmp ? jvmName+'Test' : 'test')
+    if (!(test instanceof Test)) test = null
+    def release = javaTask?.options?.release?.orNull
+    def target = major(opt(opt(options,'jvmTarget'),'target'))
+    def javaTarget = major(opt(javaTask,'targetCompatibility') ?: opt(opt(android,'compileOptions'),'targetCompatibility'))
+    if (target && javaTarget && (release ?: javaTarget) != target)
+        concerns << "Kotlin JVM target $target differs from Java ${release ?: javaTarget}"
+    def testFramework = test == null ? null : test.options.class.name.tokenize('.').last().replace('_Decorated','')
+    def properties = [:]
+    def localProperties = []
+    def localDirs = [p.rootDir, gradle.gradleUserHomeDir, new File(System.getProperty('user.home'))]
+        .collect { it.absolutePath.replace('\\','/') + '/' }
+    test?.systemProperties?.each { key, value ->
+        if (!safe("$key=$value".toString(),concerns)) return
+        def normalized = value.toString().replace('\\','/')
+        if (localDirs.any { normalized.contains(it) }) localProperties << key.toString()
+        else properties[key.toString()] = value.toString()
+    }
+    def moduleName = jvmTask == null ? null : opt(options,'moduleName')?.toString()
+    if (moduleName != null && (!safe(moduleName,concerns) || !(moduleName ==~ /[A-Za-z0-9._:-]+/))) {
+        concerns << 'Check the Kotlin module name and the JVM names of internal members'
+        moduleName = null
+    }
+    def jvm = [jdk:java?.toolchain?.languageVersion?.orNull?.asInt(),release:release,target:target ?: javaTarget,
+               testTarget:major(opt(opt(testOptions,'jvmTarget'),'target')),moduleName:moduleName,
+               mainClass:opt(app,'mainClass'),javaArgs:strings(javaTask?.options?.compilerArgs,concerns),
+               testFramework:testFramework,testArgs:strings(test?.jvmArgs,concerns),testProperties:properties,
+               localTestProperties:localProperties.sort()]
+    if ('application' in plugins) {
+        def zip = p.tasks.findByName('distZip')
+        def tar = p.tasks.findByName('distTar')
+        def name = opt(zip,'archiveFileName')?.toString()?.replaceFirst(/\.zip$/,'') ?: p.name
+        jvm.distribution = [name:name, applicationName:opt(app,'applicationName') ?: p.name,
+            defaultJvmArgs:strings(opt(app,'applicationDefaultJvmArgs'), concerns)]
+        if (opt(app,'mainModule')) concerns << 'The application launcher uses JPMS. Check the runtime module path'
+        if (p.file('src/dist').exists()) concerns << 'Custom distribution content in src/dist needs packaging'
+        if (!zip?.enabled || !tar?.enabled || opt(tar,'archiveFileName') != name + '.tar')
+            concerns << 'Disabled or customized archives require distribution review'
+    }
+    def dirs = { src -> (opt(src,'srcDirs') ?: []).collect { rel(p.projectDir,it) }.unique().sort() }
+    def sources = [:]
+    def src = { String name -> sources.computeIfAbsent(name) { [name:name] } }
+    def kotlinSources = opt(kotlin,'sourceSets')
+    kotlinSources?.each { s ->
+        def row = src(s.name)
+        row.kotlin = dirs(opt(s,'kotlin'))
+        row.resources = dirs(opt(s,'resources'))
+        row.parents = (opt(s,'dependsOn') ?: []).collect { it.name }.sort()
+        row.targets = members[s.name].sort()
+    }
+    if (!kmp && !isAndroid) {
+        java?.sourceSets?.each { s ->
+            def row = src(s.name)
+            row.java = dirs(s.java)
+            row.resources = dirs(s.resources)
+        }
+    }
+    def androidSettings = null
+    if (android != null && (isAndroid || kmp)) {
+        def config = opt(android,'defaultConfig') ?: android
+        def sdkSpec = opt(android,'compileSdkSpec')
+        androidSettings = [namespace:opt(android,'namespace'), applicationId:opt(config,'applicationId'),
+            compileSdk:sdk(opt(android,'compileSdk') ?: sdkSpec),compileSdkMinor:opt(sdkSpec,'minorApiLevel'),
+            minSdk:sdk(opt(config,'minSdk')),targetSdk:sdk(opt(config,'targetSdk')),versionName:opt(config,'versionName'),
+            versionCode:opt(config,'versionCode'),compose:opt(opt(android,'buildFeatures'),'compose') ?: false,
+            desugaring:opt(opt(android,'compileOptions'),'coreLibraryDesugaringEnabled') ?: false,
+            abiFilters:(opt(opt(config,'ndk'),'abiFilters') ?: []).sort()]
+        if (opt(android,'productFlavors')) concerns << 'Android product flavors need separate configuration'
+        if (isAndroid) {
+            android.sourceSets.each { s ->
+                if (!(s.name in ['main','test']) && !p.file("src/${s.name}").exists()) return
+                def row = src(s.name)
+                row.kotlin = dirs(opt(s,'kotlin'))
+                row.java = dirs(s.java)
+                row.resources = dirs(s.resources)
+                row.res = dirs(s.res)
+                row.assets = dirs(s.assets)
+                if (s.manifest.srcFile.exists()) row.manifest = rel(p.projectDir,s.manifest.srcFile)
+            }
+        }
+    }
+    def names = p.configurations.names.findAll { name ->
+        (name ==~ /(?i).*(implementation|api|compileOnly|compileOnlyApi|runtimeOnly|annotationProcessor)/ ||
+            name ==~ /(ksp|kapt)([A-Z].*)?/ || name in ['compile','runtime','testCompile','testRuntime','coreLibraryDesugaring']) &&
+            !name.endsWith('ProcessorClasspath') && !name.startsWith('kotlinBuildTools') &&
+            !(name in ['kspPluginClasspath','kspPluginClasspathNonEmbeddable']) &&
+            !(kmp && name ==~ /.*Compilation(CompileOnly|RuntimeOnly|Implementation|Api)/)
+    }
+    def dependencies = declared(p,names,concerns)
+    // JVM Test Suites can contribute default dependencies only during resolution.
+    // Read the configured suite instead of resolving a test graph in inspect.
+    if (!kmp && !isAndroid && testFramework == 'JUnitPlatformOptions') {
+        def suites = opt(p.extensions.findByName('testing'),'suites')
+        def suite = suites?.findByName('test')
+        jvm.additionalTestTargets = (opt(suite,'targets') ?: []).collect { it.name }.findAll { it != 'test' }.sort()
+        def parameters = null
+        try {
+            parameters = opt(opt(suite,'testToolchain'),'parameters')
+        } catch (RuntimeException failure) {
+            // Gradle also models test runners without any suite parameters.
+            if (!failure.message?.contains('takes no parameters')) throw failure
+        }
+        def jupiter = opt(parameters,'jupiterVersion')?.toString()
+        if (jupiter != null && jupiter ==~ /[56]\.\d+\.\d+/ &&
+            !dependencies.any { it.coordinate?.startsWith('org.junit.jupiter:junit-jupiter:') }) {
+            dependencies << [configuration:'testImplementation',coordinate:"org.junit.jupiter:junit-jupiter:$jupiter".toString(),issues:[]]
+            if (!dependencies.any { it.coordinate?.startsWith('org.junit.platform:junit-platform-launcher') }) {
+                def platform = opt(parameters,'platformVersion')?.toString()
+                def suffix = platform != null && platform ==~ /\d+\.\d+\.\d+/ ? ':' + platform : ''
+                dependencies << [configuration:'testRuntimeOnly',coordinate:'org.junit.platform:junit-platform-launcher' + suffix,issues:[]]
+            }
+        }
+    }
+    def repositories = p.repositories.collect(repoUrl)
+    if (repositories.empty || repoMode != 'PREFER_PROJECT') repositories = settingsRepos
+    def publishing = p.extensions.findByName('publishing')
+    def publication = null
+    if (publishing != null) {
+        def pubs = publishing.publications.findAll { opt(it,'artifactId') }
+        // A KMP publication has one root coordinate and additional target-specific variants.
+        def pub = pubs.size() == 1 ? pubs.first() : kmp ? pubs.find { it.name == 'kotlinMultiplatform' } : null
+        if (pub != null) {
+            publication = [group:pub.groupId,artifact:pub.artifactId,version:pub.version,
+                sources:pub.artifacts.any { it.classifier == 'sources' }]
+        }
+        concerns << 'Verify publication metadata, repositories and signing offline before publishing'
+    }
+    def generators = []
+    p.tasks.names.findAll { it ==~ /(?i)(generate|codegen|createSources).*/ && !it.startsWith('generateMetadataFileFor') &&
+        !it.startsWith('generatePomFileFor') && !it.startsWith('generateProjectStructureMetadata') && !it.startsWith('generateSyntheticLinkageSwiftPM') &&
+        !(android != null && it ==~ /generate(Android|Debug|Release).*/) }.sort().each { name ->
+        def outputs = []
+        try {
+            def generator = p.tasks.named(name).get()
+            if (generator.class.name.startsWith('org.jetbrains.kotlin.gradle.tasks.publishing.GeneratePgpKeys')) return
+            if (name == 'generateUmbrellaPackageIdentifierBasedResolutionForDefault' &&
+                generator.class.name.startsWith('org.jetbrains.kotlin.')) return
+            outputs = generator.outputs.files.files.collect { rel(p.projectDir,it) }.sort()
+        } catch (Exception ignored) {
+            concerns << "Cannot inspect outputs of $name"
+        }
+        generators << [task:name, outputs:outputs]
+    }
+    def compiler = captureCompiler(options,concerns)
+    def commonCompiler = kmp && targetMap.containsValue('jvm') ? captureCompiler(opt(kotlin,'compilerOptions'),concerns) : null
+    // Test compilations also inherit language settings from commonTest. The JVM
+    // task alone cannot distinguish these from opt-ins specific to jvmTest.
+    def commonOptIns = { String source ->
+        def settings = opt(kotlinSources?.findByName(source),'languageSettings')
+        strings(opt(settings,'optInAnnotationsInUse'),concerns)
+    }
+    if (commonCompiler != null)
+        commonCompiler.optIns = ((commonCompiler.optIns ?: []) + commonOptIns('commonMain')).unique()
+    if (isAndroid && compiler.args) {
+        // AGP adds this debug-only switch to the task, even if the build never set it.
+        def explicit = opt(opt(kotlin,'compilerOptions'),'freeCompilerArgs') ?: []
+        if (!explicit.contains('-Xuse-inline-scopes-numbers')) compiler.args.removeAll { it == '-Xuse-inline-scopes-numbers' }
+    }
+    [path:p.path,dir:rel(p.rootDir,p.projectDir),file:rel(p.rootDir,p.buildFile),
+     kotlinVersion:kgp,plugins:plugins,pluginClasses:classes,jvm:jvm,compiler:compiler,
+     commonCompiler:commonCompiler,commonTestOptIns:kmp ? commonOptIns('commonTest') : [],
+     testCompiler:testOptions == null ? null : captureCompiler(testOptions,concerns),
+     targets:targetMap, sources:sources.values().toList().sort { it.name },dependencies:dependencies,
+     repositories:repositories.unique(),android:androidSettings,publication:publication,
+     generators:generators,concerns:concerns.sort()]
+}
+
+// Only verification resolves classpaths or builds artifacts.
+def baseline = { root ->
+    def reports = new java.util.concurrent.ConcurrentHashMap()
+    def collectors = []
+    root.allprojects.each { p ->
+        def kmp = p.pluginManager.hasPlugin('org.jetbrains.kotlin.multiplatform')
+        def jvmName = kmp ? p.kotlin.targets.find { it.platformType.toString() == 'jvm' }?.name ?: 'jvm' : 'jvm'
+        def tests = p.tasks.withType(Test).findAll { it.enabled && it.name in ['test',jvmName+'Test','testDebugUnitTest','testAndroidHostTest'] }
+        def jar = p.tasks.findByName(kmp ? jvmName+'Jar' : 'jar')
+        if (!(jar instanceof Jar)) jar = null
+        def app = p.pluginManager.hasPlugin('com.android.application')
+        def library = p.pluginManager.hasPlugin('com.android.library')
+        def android = app || library
+        def kmpAndroid = p.pluginManager.hasPlugin('com.android.kotlin.multiplatform.library')
+        def aar = (library || kmpAndroid) ? p.tasks.findByName(kmpAndroid ? 'bundleAndroidMainAar' : 'bundleDebugAar') : null
+        def assemble = p.tasks.findByName(android ? 'assembleDebug' : 'assemble')
+        if (jar == null && !android && !kmp && tests.empty) return
+        def classpaths = [:]
+        ['compileClasspath','runtimeClasspath','testCompileClasspath','testRuntimeClasspath'].each { name ->
+            def variant = name.startsWith('test') ? 'debugUnitTest'+name.substring(4) : 'debug'+name.capitalize()
+            def c = p.configurations.findByName(kmp ? jvmName+name.capitalize() : android ? variant : name)
+            if (c?.canBeResolved) classpaths[name] = c
+            if (kmpAndroid) {
+                def config = name.startsWith('test') ? 'androidHostTest'+name.substring(4) : 'android'+name.capitalize()
+                def androidCp = p.configurations.findByName(config)
+                if (androidCp?.canBeResolved) classpaths['android.'+name] = androidCp
+            }
+        }
+        def methods = Collections.synchronizedList([])
+        tests.each { t ->
+            t.afterTest { desc, result ->
+                methods.add([name:"${desc.className}#${desc.name}".toString(),status:result.resultType.toString()])
+            }
+        }
+        def archives = p.pluginManager.hasPlugin('application') ?
+            ['distZip','distTar'].collect { p.tasks.findByName(it) }.findAll { it?.enabled } : []
+        def natives = [:]
+        if (kmp) p.kotlin.targets.each { t ->
+            if (t.platformType.toString() != 'native') return
+            def main = t.compilations.findByName('main')
+            def compile = main?.compileTaskProvider?.get()
+            if (compile?.enabled) natives[nativeName(t)] = [task:compile,output:main.output.classesDirs]
+        }
+        // Gradle parallel builds require the owning project's lock when resolving
+        // its configurations. The root aggregator only reads completed data.
+        collectors << p.tasks.register('gradleToKtcCollectBaseline') { task ->
+            task.dependsOn(tests,archives,natives.values().collect { it.task })
+            if (jar != null) task.dependsOn(jar)
+            if (aar != null) task.dependsOn(aar)
+            if (assemble != null && (app || (jar == null && aar == null && natives.isEmpty())))
+                task.dependsOn(assemble)
+            task.doLast {
+                def resolved = classpaths.collectEntries { name, c ->
+                    def graph = c.incoming.resolutionResult
+                    def missing = graph.allDependencies.findAll { it instanceof org.gradle.api.artifacts.result.UnresolvedDependencyResult }
+                    if (missing) throw new GradleException("Unresolved dependencies in ${p.path}:$name")
+                    [(name):graph.allComponents.collect { it.id }.findAll { it instanceof ModuleComponentIdentifier }
+                        .collect { "${it.group}:${it.module}:${it.version}".toString() }.unique().sort()]
+                }
+                def klibs = [:]
+                natives.each { platform, item ->
+                    if (!item.task.state.skipped) {
+                        def file = item.output.files.find { it.exists() }
+                        if (file != null) klibs[platform] = rel(root.rootDir,file)
+                    }
+                }
+                def apk = null
+                def aapt = null
+                if (app) {
+                    def apks = p.layout.buildDirectory.dir('outputs/apk/debug').get().asFile.listFiles()
+                        ?.findAll { it.name.endsWith('.apk') }
+                    if (apks?.size() != 1) throw new GradleException("Expected one debug APK in ${p.path}. Check flavors and splits.")
+                    apk = rel(root.rootDir,apks[0])
+                    def sdkComponents = p.extensions.getByName('androidComponents').sdkComponents
+                    def binary = opt(opt(sdkComponents,'aapt2'),'executable')
+                    aapt = binary?.asFile?.absolutePath
+                    if (aapt == null) {
+                        def version = p.extensions.getByName('android').buildToolsVersion
+                        def exe = System.getProperty('os.name').startsWith('Windows') ? 'aapt2.exe' : 'aapt2'
+                        aapt = new File(sdkComponents.sdkDirectory.get().asFile,"build-tools/$version/$exe").absolutePath
+                    }
+                }
+                def aarFile = aar?.outputs?.files?.files?.find { it.name.endsWith('.aar') }
+                reports[p.path] = [path:p.path,tests:methods.toList().sort { it.name },resolved:resolved,klibs:klibs,apk:apk,aapt2:aapt,
+                 aar:aarFile == null ? null : rel(root.rootDir,aarFile),
+                 archives:archives.collectEntries { [(it.name):rel(root.rootDir,it.archiveFile.get().asFile)] },
+                 testTasks:tests.collect { it.name }.sort(),jar:jar == null ? null : rel(root.rootDir,jar.archiveFile.get().asFile)]
+            }
+        }
+    }
+    root.tasks.register('gradleToKtcBaseline') { task ->
+        task.dependsOn(collectors)
+        task.doLast {
+            if (reports.size() != collectors.size()) throw new GradleException('Incomplete baseline collection')
+            def result = reports.values().toList().sort { it.path }
+            new File(System.getProperty('io.heapy.gradleToKtc.baseline')).setText(JsonOutput.toJson(result),'UTF-8')
+        }
+    }
+}
+
+gradle.projectsEvaluated { build ->
+    def destination = System.getProperty('io.heapy.gradleToKtc.snapshot')
+    if (destination == null) throw new GradleException('Missing snapshot destination')
+    def root = build.rootProject
+    def snapshot = [schema:1,gradleVersion:build.gradleVersion,rootName:root.name,
+        includedBuilds:build.includedBuilds.collect { it.name }.sort(),projects:root.allprojects.collect(inspectProject)]
+    new File(destination).setText(JsonOutput.prettyPrint(JsonOutput.toJson(snapshot)),'UTF-8')
+    if (System.getProperty('io.heapy.gradleToKtc.baseline') != null) baseline(root)
+}

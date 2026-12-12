@@ -1,0 +1,112 @@
+{
+  "argo-workflows-mcp": {
+    "repository": "Heapy/argo-workflows-mcp",
+    "commit": "7f96273033f2d8953c291da3a4bad3b3a43682bc",
+    "gradle": "9.9.3",
+    "jdk": 25,
+    "license": "Apache-2.0",
+    "archiveSha256": "bd819fb5436d3bad3ffb1438603d3dee7a3e1534af59fbba16e34bdb8b6f13bd",
+    "wrapperSha256": "621008afc4f5d59357fcf06ffa644dd5aade5e091bdc363742710445f73cdaf8",
+    "distributionSha256": "4f2135b741f272acc88c168a52202a0a63fceee0cd61ee753da79694cd2b1e4b"
+  },
+  "jansi-test": {
+    "repository": "Heapy/jansi-test",
+    "commit": "894ba83c7f516ab3b412e442c9d1c3b50d29136b",
+    "gradle": "9.0.0",
+    "jdk": 17,
+    "license": "GPL-3.0",
+    "archiveSha256": "1a840300462759aa4acda97584d229029f89dcac3064e16ae68bcf35bdd78200",
+    "wrapperSha256": "7d3a4ac4de1c32b59bc6a4eb8ecb8e612ccd0cf1ae1e99f66902da64df296172",
+    "distributionSha256": "8fad3d78296ca518113f3d29016617c7f9367dc005f932bd9d93bf45ba46072b"
+  },
+  "kodkod": {
+    "repository": "Heapy/kodkod",
+    "commit": "c53168a8819031f6b852cff0dc348609d678e88e",
+    "gradle": "9.6.1",
+    "jdk": 25,
+    "license": "Apache-2.0",
+    "archiveSha256": "50b272af6caa6089a6b3ab17957b9b3e3f03a2a6289b17d8374a3260d441df48",
+    "wrapperSha256": "497c8c2a7e5031f6aa847f88104aa80a93532ec32ee17bdb8d1d2f67a194a9c7",
+    "distributionSha256": "9c0f7faeeb306cb14e4279a3e084ca6b596894089a0638e68a07c945a32c9e14"
+  },
+  "kotlin-logging": {
+    "repository": "oshai/kotlin-logging",
+    "commit": "eebf59ecc69d970901b63d3ccd02aa94cfd1ba96",
+    "gradle": "8.14.8",
+    "jdk": 17,
+    "license": "Apache-2.0",
+    "archiveSha256": "b41ec17838c77bbab709856634aef9f9ef15bec9eb455c6b5527ce414f411e54",
+    "wrapperSha256": "ad16bca46cb71bb5887c546860d93992aeee35c1fdaf4a242b0a612375d937e0",
+    "distributionSha256": "34b008b7b744e4d12468e97ba03c572d0cd786fd0334e61e0171ea3d1a566b73"
+  },
+  "kotlinpoet": {
+    "repository": "square/kotlinpoet",
+    "commit": "e6133202a47d4c9f67f4602e92ea7f4a1fb5690e",
+    "gradle": "9.9.4",
+    "jdk": 17,
+    "license": "Apache-2.0",
+    "archiveSha256": "04a5f1f339e2f033bd40a2ea3fb7e99a9f4774a46068b56846fdb93294c7b9c0",
+    "wrapperSha256": "621008afc4f5d59357fcf06ffa644dd5aade5e091bdc363742710445f73cdaf8",
+    "distributionSha256": "b2e9488498a2495d12f499d55c9a16fc48b1961ef051d384e13276e333de9f9b"
+  },
+  "kotlinx.collections.immutable": {
+    "repository": "Kotlin/kotlinx.collections.immutable",
+    "commit": "8699d779641e740fe38a713a866002a2dbe56958",
+    "gradle": "8.10",
+    "jdk": 17,
+    "license": "Apache-2.0",
+    "archiveSha256": "d0b0f66cc8518dae9e3457c7d555663e21ee2752245892dadbbb150436797032",
+    "wrapperSha256": "2db75c40782f5e8ba1fc278a5574bab070adccb2d21ca5a6e5ed840888448046",
+    "distributionSha256": "5b9c5eb3f9fc2c94abaea57d90bd78747ca117ddbbf96c859d3741181a12bf2a"
+  },
+  "kwasm": {
+    "repository": "Heapy/kwasm",
+    "commit": "9befb46203e776379ed1b0aca8a4118bd2086177",
+    "gradle": "9.9.3",
+    "jdk": 17,
+    "license": "Apache-2.0",
+    "archiveSha256": "fc6e5c766fcedaf84498c6bd025a43a8fc7ddd5637519a7133aa100a92129a7f",
+    "wrapperSha256": "621008afc4f5d59357fcf06ffa644dd5aade5e091bdc363742710445f73cdaf8",
+    "distributionSha256": "4f2135b741f272acc88c168a52202a0a63fceee0cd61ee753da79694cd2b1e4b"
+  },
+  "mockito-kotlin": {
+    "repository": "mockito/mockito-kotlin",
+    "commit": "6d67f6686c7b36b5898705922f16898bc188bade",
+    "gradle": "9.4.1",
+    "jdk": 17,
+    "license": "MIT",
+    "archiveSha256": "ef2bd080f2f69240a8995373f672a7a51799c564ef7a16dc989a38a18cb1cbaf",
+    "wrapperSha256": "55243ef57851f12b070ad14f7f5bb8302daceeebc5bce5ece5fa6edb23e1145c",
+    "distributionSha256": "2ab2958f2a1e51120c326cad6f385153bb11ee93b3c216c5fccebfdfbb7ec6cb"
+  },
+  "repo.kotlin.link": {
+    "repository": "Heapy/repo.kotlin.link",
+    "commit": "e4a8ef2bf06d4f966b5f0872d89fc261ca41f258",
+    "gradle": "9.9.3",
+    "jdk": 25,
+    "license": "GPL-3.0",
+    "archiveSha256": "01e46a54a930967bed1191a5b070b2c49e602bbc5f21c5597d29cfa8d9643769",
+    "wrapperSha256": "621008afc4f5d59357fcf06ffa644dd5aade5e091bdc363742710445f73cdaf8",
+    "distributionSha256": "4f2135b741f272acc88c168a52202a0a63fceee0cd61ee753da79694cd2b1e4b"
+  },
+  "snowflake-mcp": {
+    "repository": "Heapy/snowflake-mcp",
+    "commit": "bc9f4313d0534352b98e44bebe1c300cb483ebf1",
+    "gradle": "9.3.1",
+    "jdk": 25,
+    "license": "AGPL-3.0",
+    "archiveSha256": "dc590124f0fe8ef8cf030e1d1ce5a58dde86760544da38c225b33e1fccefc4e9",
+    "wrapperSha256": "b3a875ddc1f044746e1b1a55f645584505f4a10438c1afea9f15e92a7c42ec13",
+    "distributionSha256": "b266d5ff6b90eada6dc3b20cb090e3731302e553a27c5d3e4df1f0d76beaff06"
+  },
+  "turbine": {
+    "repository": "cashapp/turbine",
+    "commit": "4f3a926107b07e68bc2d8ab4a973fc1418ca91dd",
+    "gradle": "9.9.4",
+    "jdk": 17,
+    "license": "Apache-2.0",
+    "archiveSha256": "09c7e448f3065e4a5969cfd3be4c63671bd0d50d049cf44d181ce08f0ca2c9b7",
+    "wrapperSha256": "621008afc4f5d59357fcf06ffa644dd5aade5e091bdc363742710445f73cdaf8",
+    "distributionSha256": "b2e9488498a2495d12f499d55c9a16fc48b1961ef051d384e13276e333de9f9b"
+  }
+}
