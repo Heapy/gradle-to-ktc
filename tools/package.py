@@ -24,7 +24,8 @@ SOURCE = (ROOT / "core/src/io/heapy/gradletoktc/model/Snapshot.kt").read_text(en
 VERSION = re.search(r'const val VERSION = "([0-9]+\.[0-9]+\.[0-9]+)"', SOURCE)[1]
 TAG = "v" + VERSION
 TOOLS = ("run.sh", "run.ps1", "install.sh", "install.ps1", "LICENSE", "NOTICE")
-SKILL_FILES = ("SKILL.md", "agents/openai.yaml", "scripts/run.sh", "scripts/run.ps1")
+SKILL_FILES = ("SKILL.md", "agents/openai.yaml", "commands/gradle-to-ktc.md",
+               "extension.json", "scripts/run.sh", "scripts/run.ps1")
 
 
 def checksum(file):

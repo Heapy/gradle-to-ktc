@@ -1,4 +1,0 @@
-{
-  "name": "gradle-to-ktc",
-  "description": "Convert a Gradle build to Kotlin Toolchain, repair generated configuration and compare tests and artifacts."
-}

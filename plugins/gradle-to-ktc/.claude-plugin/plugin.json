@@ -1,7 +1,7 @@
 {
   "name": "gradle-to-ktc",
-  "version": "0.1.0",
-  "description": "Convert a Gradle build to Kotlin Toolchain, repair generated configuration and compare tests and artifacts.",
+  "version": "0.1.1",
+  "description": "User-invoked Gradle to Kotlin Toolchain migration, repair and verification.",
   "author": {
     "name": "Heapy"
   },

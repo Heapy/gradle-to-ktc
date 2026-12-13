@@ -1,9 +1,12 @@
 ---
 name: gradle-to-ktc
-description: Convert a Gradle Kotlin or Groovy build to Kotlin Toolchain (KTC), repair generated build files, and verify migration results. Use for Gradle-to-KTC ports, investigating conversion diagnostics, or comparing Gradle and KTC projects.
+description: Manual only. Run only when the user explicitly invokes gradle-to-ktc to convert a Gradle build to Kotlin Toolchain, repair a port or verify the result. Never select this skill automatically.
+disable-model-invocation: true
 ---
 
 # Gradle to Kotlin Toolchain
+
+Proceed only on the user's direct invocation of `gradle-to-ktc`. A general migration request, a reference from another skill, or a request to discuss, install or edit this skill does not count. Without an explicit invocation, stop before downloading the CLI, running commands or editing files. Limit the work to the requested phase.
 
 Run the migration in the current agent session. Use the converter to inspect, generate and verify. Use Kortex's `kotlin-toolchain` skill (`kortex:kotlin-toolchain` in a plugin installation) for KTC configuration and repairs. Load its relevant references in this session. If it is missing, point to the [two installation options](https://github.com/Heapy/gradle-to-ktc#install-the-skills) and use the pinned KTC documentation in the meantime.
 
@@ -33,7 +36,7 @@ gradle-to-ktc verify . --out ../ktc-copy --json
 
 ## Repair build differences
 
-Read `kotlin_cli_version` from the generated wrapper. Use `kotlin-toolchain` to check version-specific settings, layout, dependencies and plugins against that pin. From the output directory, run `./kotlin show modules` and use `./kotlin show settings -m <module>` to trace inherited settings if needed. Use `.\kotlin.bat` on Windows. Return to the Gradle root for `verify`. When the KTC guide refers back to this workflow, continue from the current report.
+Read `kotlin_cli_version` from the generated wrapper. Use `kotlin-toolchain` to check version-specific settings, layout, dependencies and plugins against that pin. From the output directory, run `./kotlin show modules` and use `./kotlin show settings -m <module>` to trace inherited settings if needed. Use `.\kotlin.bat` on Windows. Return to the Gradle root for `verify`. Continue from the current report without invoking this skill again.
 
 * Compare project IDs with physical directories. Do not invent a root module for an aggregator. Preserve API visibility, test scopes, platforms, compiler versions, Java release, resource layout and test selection.
 * KTC 0.15 enables Maven Central and Google Maven by default. A repository with the default ID and `resolve: false` disables it. A module that disables only `mavenGoogle` still uses Maven Central.

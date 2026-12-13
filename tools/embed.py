@@ -25,12 +25,15 @@ def plugin_manifests():
     # Codex also accepts the Claude Code marketplace index.
     return {
         root / ".claude-plugin/marketplace.json": {**catalog, "plugins": [entry]},
+        # Junie can auto-select anything under skills/. Start at the skill
+        # directory itself so Junie discovers the command without a nested skill.
         root / ".junie-extension/marketplace.json": {**catalog, "extensions": [
-            {**entry, "author": data["author"], "homepage": data["homepage"]},
+            {**entry, "source": "./" + SKILL.relative_to(root).as_posix(),
+             "author": data["author"], "homepage": data["homepage"]},
         ]},
         PLUGIN / ".claude-plugin/plugin.json": common,
         PLUGIN / ".codex-plugin/plugin.json": {**common, "skills": "./skills/", "interface": interface},
-        PLUGIN / "extension.json": {"name": NAME, "description": data["description"]},
+        SKILL / "extension.json": {"name": NAME, "description": data["description"]},
     }
 
 

@@ -6,11 +6,13 @@
 
 Migrate a Gradle project to [Kotlin Toolchain](https://github.com/JetBrains/kotlin-toolchain) (KTC) with your coding agent. Keep both builds side by side and see which tests, dependencies and artifacts match.
 
-The [gradle-to-ktc skill](plugins/gradle-to-ktc/skills/gradle-to-ktc/SKILL.md) downloads the CLI and runs the migration. Your agent uses [Kortex's kotlin-toolchain skill](https://github.com/Heapy/kortex/tree/main/plugins/kortex/skills/kotlin-toolchain) to fix KTC settings, dependencies and plugins. For scripts and CI, use the [standalone CLI](#standalone-cli).
+The [gradle-to-ktc skill](plugins/gradle-to-ktc/skills/gradle-to-ktc/SKILL.md) runs **only when you [invoke it explicitly](#migrate-a-project)**. It downloads the CLI and uses [Kortex's kotlin-toolchain skill](https://github.com/Heapy/kortex/tree/main/plugins/kortex/skills/kotlin-toolchain) to help repair the generated build. For scripts and CI, use the [standalone CLI](#standalone-cli).
 
 ## Install the skills
 
-Choose **one** installation method. The [plugins](#agent-plugins) include the Kortex suite. With [npx](#individual-skills-with-npx) you can install just the two skills. If you already have `kotlin-toolchain`, skip the Kortex commands.
+Choose **one** installation method. The [plugins](#agent-plugins) include the Kortex suite. For Codex and Claude Code, [npx](#individual-skills-with-npx) can install just the two skills. If you already use Kortex, update it to 0.17.12 or newer and skip the Kortex installation steps.
+
+Already installed the converter? [Update the workflow](docs/distribution.md#updating-the-migration-workflow) for manual invocation. The original v0.1.0 skill ZIP predates this change.
 
 ### Agent plugins
 
@@ -43,9 +45,11 @@ codex plugin add gradle-to-ktc@gradle-to-ktc
 /extensions install gradle-to-ktc
 ```
 
+Junie exposes the migration as a slash command. If `/skills` also lists `gradle-to-ktc` from a shared installation, run `/skills gradle-to-ktc disable` in Junie. The extension command stays available.
+
 ### Individual skills with npx
 
-With Node.js installed, run the [Skills CLI](https://skills.sh/docs/cli) in your terminal and select your agent. The `-g` flag installs the two skills for your user account. Omit it for a project-only install.
+With Node.js installed, run the [Skills CLI](https://skills.sh/docs/cli) in your terminal and select Codex or Claude Code. The `-g` flag installs the two skills for your user account. Omit it for a project-only install.
 
 ```sh
 npx skills add Heapy/kortex --skill kotlin-toolchain -g
@@ -54,11 +58,19 @@ npx skills add Heapy/gradle-to-ktc --skill gradle-to-ktc -g
 
 ## Migrate a project
 
-Open a **trusted** Gradle project in your agent. Start a new session if necessary to load the skills. You need a working Gradle wrapper, a compatible JDK and any SDKs your build uses. Even a live dry run evaluates Gradle code.
+Open a **trusted** Gradle project with a working wrapper, a compatible JDK and any SDKs your build uses. Even a live dry run evaluates Gradle code. Start a new agent session after installing or updating.
 
-> Use gradle-to-ktc to migrate this project into a new sibling directory. Keep the Gradle build intact. Use kotlin-toolchain to fix the generated configuration, rerun verification and report what passed, what changed and what remains unverified.
+Start your request with the command for your installation. Asking a general migration question or using `kotlin-toolchain` alone leaves the converter idle.
 
-With the plugins you can also start the request with `$gradle-to-ktc:gradle-to-ktc` in Codex or `/gradle-to-ktc:gradle-to-ktc` in Claude Code.
+| Agent | Plugin or extension | Individual skill |
+| --- | --- | --- |
+| Codex | `$gradle-to-ktc:gradle-to-ktc` | `$gradle-to-ktc` |
+| Claude Code | `/gradle-to-ktc:gradle-to-ktc` | `/gradle-to-ktc` |
+| Junie | `/gradle-to-ktc` | Use the extension |
+
+For example, with the Codex plugin you can send this request.
+
+> $gradle-to-ktc:gradle-to-ktc Migrate this project into a new sibling directory. Keep the Gradle build intact. Fix the generated configuration, rerun verification and report what passed, what changed and what remains unverified.
 
 On first use the skill verifies the CLI's SHA-256 digest and caches the executable. Automatic download works on Linux with glibc (x64 or ARM64), macOS on Apple silicon and Windows x64. On other hosts, give the agent the path to the [JAR](#standalone-cli) and use Java 17 or newer.
 

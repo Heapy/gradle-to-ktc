@@ -1,0 +1,4 @@
+{
+  "name": "gradle-to-ktc",
+  "description": "User-invoked Gradle to Kotlin Toolchain migration, repair and verification."
+}

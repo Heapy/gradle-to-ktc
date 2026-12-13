@@ -1,6 +1,6 @@
 # Distribution
 
-For an agent-assisted migration, [install the plugins or individual skills](../README.md#install-the-skills). The migration skill includes shell and PowerShell launchers. They fetch the native CLI on first use and leave your PATH unchanged. Kortex supplies the companion `kotlin-toolchain` skill.
+For an agent-assisted migration, [install the plugins or individual skills](../README.md#install-the-skills). [Invoke the migration explicitly](../README.md#migrate-a-project) to start it. The shell and PowerShell launchers fetch the native CLI on first use and leave your PATH unchanged. Kortex supplies the companion `kotlin-toolchain` skill.
 
 To run the converter by itself, use the same CLI as the skill or the JVM JAR. Both embed the Gradle exporter, KTC wrappers and application plugin sources.
 
@@ -40,29 +40,20 @@ A checksum from the same source detects download corruption. To pin an archive i
 | `GRADLE_TO_KTC_INSTALL_DIR` | Installer destination, default `~/.local/bin` |
 | `XDG_CACHE_HOME` | Launcher cache parent, default `~/.cache` on Unix or `%LOCALAPPDATA%` on Windows |
 
-## Manual skill installation
+## Updating the migration workflow
 
-The [plugin](../plugins/gradle-to-ktc) and `npx` installation follow the repository's current skill. For a fixed release or offline transfer, use the skill ZIP from that release. Its instructions may be older than the ones on `main`. Install Kortex separately if needed.
+The user-only invocation policy starts with plugin **0.1.1** and Kortex **0.17.12**. Update both and open a fresh session. The standalone CLI remains at v0.1.0. The skill ZIP attached to that CLI release predates these settings.
 
-Verify `gradle-to-ktc-skill.zip` the same way, then extract the entire `gradle-to-ktc` folder under a skills directory recognized by your agent. This example uses `~/.agents/skills`. Use the corresponding location for your agent, with a new destination when upgrading.
+* **Codex** — run `codex plugin marketplace upgrade gradle-to-ktc` and `codex plugin marketplace upgrade kortex`. Check the installed versions with `codex plugin list`. If needed, repeat the [plugin add commands](../README.md#agent-plugins).
+* **Claude Code** — update each marketplace under `/plugin`, then update both installed plugins.
+* **Junie** — run `/extensions update gradle-to-ktc` and `/extensions update kortex`. Confirm `/commands` lists `/gradle-to-ktc`. If `/skills` shows an enabled copy from a shared skills directory, run `/skills gradle-to-ktc disable`. This preserves the extension command.
+* **Individual skills** — repeat the [npx installation](../README.md#individual-skills-with-npx) for the same scope and replace the old copies.
 
-```sh
-gh release download v0.1.0 --repo Heapy/gradle-to-ktc --pattern gradle-to-ktc-skill.zip
-gh attestation verify gradle-to-ktc-skill.zip --repo Heapy/gradle-to-ktc
-mkdir -p "$HOME/.agents/skills"
-unzip -n gradle-to-ktc-skill.zip -d "$HOME/.agents/skills"
-sh "$HOME/.agents/skills/gradle-to-ktc/scripts/run.sh" --version
-```
+## Offline skill installation
 
-```powershell
-gh release download v0.1.0 --repo Heapy/gradle-to-ktc --pattern gradle-to-ktc-skill.zip
-gh attestation verify gradle-to-ktc-skill.zip --repo Heapy/gradle-to-ktc
-if ($LASTEXITCODE -ne 0) { throw 'Attestation failed' }
-Expand-Archive .\gradle-to-ktc-skill.zip -DestinationPath "$HOME\.agents\skills"
-& "$HOME\.agents\skills\gradle-to-ktc\scripts\run.ps1" --version
-```
+From a reviewed checkout, copy the complete [skill directory](../plugins/gradle-to-ktc/skills/gradle-to-ktc) into the Codex or Claude Code skills directory. Include `agents/openai.yaml` alongside `SKILL.md` so the invocation policy travels with it. For a transferable ZIP, run `python3 tools/package.py tools --out build/offline` and extract `build/offline/gradle-to-ktc-skill.zip` on the target machine.
 
-You can also copy the checked-in [skill directory](../plugins/gradle-to-ktc/skills/gradle-to-ktc) directly. Restart or reload skills in the host agent as needed. For a fully offline first run, supply an already verified local CLI or JAR and make the project's build dependencies available locally.
+For Junie, copy the checkout and use `/extensions marketplace add <absolute-path-to-checkout>` followed by `/extensions install gradle-to-ktc`. Supply a verified local CLI or JAR and make the project's build dependencies available locally.
 
 ## Build a local release
 

@@ -4,21 +4,21 @@
     "name": "Heapy"
   },
   "metadata": {
-    "description": "Convert a Gradle build to Kotlin Toolchain, repair generated configuration and compare tests and artifacts.",
-    "version": "0.1.0"
+    "description": "User-invoked Gradle to Kotlin Toolchain migration, repair and verification.",
+    "version": "0.1.1"
   },
   "extensions": [
     {
       "name": "gradle-to-ktc",
-      "version": "0.1.0",
-      "description": "Convert a Gradle build to Kotlin Toolchain, repair generated configuration and compare tests and artifacts.",
+      "version": "0.1.1",
+      "description": "User-invoked Gradle to Kotlin Toolchain migration, repair and verification.",
       "keywords": [
         "gradle",
         "kotlin",
         "ktc",
         "migration"
       ],
-      "source": "./plugins/gradle-to-ktc",
+      "source": "./plugins/gradle-to-ktc/skills/gradle-to-ktc",
       "author": {
         "name": "Heapy"
       },
