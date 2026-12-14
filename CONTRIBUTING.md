@@ -8,6 +8,8 @@ Use JDK 17 and the [Kotlin compiler distribution](https://github.com/JetBrains/k
 
 The checked-in `./kotlin` wrapper builds the converter. On Windows use `.\kotlin.bat`. The separate `kotlinr` command runs the standalone scripts, resolves their pinned dependencies from Maven Central and caches compiled scripts on first use.
 
+After editing a shared `.main.kts` file, point `KOTLIN_MAIN_KTS_COMPILED_SCRIPTS_CACHE_DIR` at a fresh directory before testing. Kotlin 2.4.21 can reuse a compiled entry point after an imported script changes. CI includes all scripts in its cache key.
+
 ```sh
 kotlinr tools/embed.main.kts --check
 kotlinr tools/test.main.kts

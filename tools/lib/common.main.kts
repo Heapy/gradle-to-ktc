@@ -1,5 +1,6 @@
 // Support shared by the standalone maintainer and test scripts.
 @file:Repository("https://repo.maven.apache.org/maven2/")
+@file:Repository("https://repo1.maven.org/maven2/")
 @file:DependsOn("org.jetbrains.kotlinx:kotlinx-serialization-json-jvm:1.11.0")
 @file:OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
 
@@ -11,7 +12,12 @@ import java.util.HexFormat
 import kotlin.io.path.*
 import kotlin.system.exitProcess
 
-val repoRoot = __FILE__.toPath().toRealPath().parent.parent.parent
+// A cached main-kts script can retain the first checkout's __FILE__ across invocations.
+val repoRoot: Path by lazy {
+    generateSequence(Path("").toRealPath()) { it.parent }
+        .firstOrNull { (it / "project.yaml").isRegularFile() && (it / "tools/lib/common.main.kts").isRegularFile() }
+        ?: error("Run this script from the gradle-to-ktc checkout")
+}
 val windows = System.getProperty("os.name").startsWith("Windows")
 val prettyJson = Json { prettyPrint = true; prettyPrintIndent = "  " }
 

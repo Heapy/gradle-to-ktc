@@ -1,6 +1,7 @@
 #!/usr/bin/env kotlinr
 // Verify that the native converter does not pass caller-owned handles to Gradle.
 @file:Repository("https://repo.maven.apache.org/maven2/")
+@file:Repository("https://repo1.maven.org/maven2/")
 @file:DependsOn("net.java.dev.jna:jna-platform:5.18.1")
 @file:Import("../tools/lib/common.main.kts")
 
@@ -36,8 +37,9 @@ fun probe(root: Path, binary: Path) {
     val input = open("NUL", WinNT.GENERIC_READ, WinNT.OPEN_EXISTING)
     try {
         val id = Pointer.nativeValue(caller.pointer)
+        val script = repoRoot / "integration-tests/windows-handles.main.kts"
         (project / "gradlew.bat").writeText(
-            "@echo off\r\ncall kotlinr.bat \"${__FILE__.canonicalPath}\" --read $id\r\n" +
+            "@echo off\r\ncall kotlinr.bat \"$script\" --read $id\r\n" +
                 "if errorlevel 1 exit /b 84\r\nexit /b 83\r\n"
         )
         val observation = project / "observed.txt"

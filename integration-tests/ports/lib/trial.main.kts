@@ -13,14 +13,16 @@ val kwasmModules = mapOf(
     "wasm-wat" to "test-support-wat", "wasm-bindgen-ksp" to "bindgen-ksp",
 )
 
-fun trialEnvironment(pin: JsonObject): Map<String, String> {
+fun trialEnvironment(pin: JsonObject, getenv: (String) -> String? = System::getenv): Map<String, String> {
     val allowed = setOf(
         "PATH", "HOME", "USER", "LOGNAME", "TMPDIR", "LANG", "LC_ALL", "JAVA_HOME", "GRADLE_USER_HOME",
         "ANDROID_HOME", "ANDROID_SDK_ROOT", "CORRETTO_8_HOME", "CORRETTO_11_HOME", "CORRETTO_17_HOME",
         "CORRETTO_21_HOME", "SystemRoot", "USERPROFILE", "TEMP", "TMP", "PATHEXT", "ComSpec", "LOCALAPPDATA",
     )
-    val env = System.getenv().filterKeys { it in allowed }.toMutableMap()
-    val java = System.getenv("JAVA_${pin.text("jdk")}_HOME") ?: env["JAVA_HOME"]
+    // On Windows a lookup for PATH also finds Path, whereas iterating the map preserves its spelling.
+    val env = mutableMapOf<String, String>()
+    for (name in allowed) getenv(name)?.let { env[name] = it }
+    val java = getenv("JAVA_${pin.text("jdk")}_HOME") ?: env["JAVA_HOME"]
     if (java != null) {
         env["JAVA_HOME"] = java
         env["PATH"] = Path(java, "bin").toString() + File.pathSeparator + env.getValue("PATH")
@@ -31,6 +33,11 @@ fun trialEnvironment(pin: JsonObject): Map<String, String> {
     return env
 }
 
+// ProcessBuilder can resolve a bare "java" using the parent JVM's PATH before applying the child environment.
+fun trialJava(env: Map<String, String>): String = env["JAVA_HOME"]?.let {
+    Path(it, "bin", if (windows) "java.exe" else "java").toString()
+} ?: "java"
+
 class Replay(trial: Trial, binary: Path) {
     val name = trial.name
     val source = trial.source
@@ -38,7 +45,8 @@ class Replay(trial: Trial, binary: Path) {
     val logs = trial.logs
     val pin = projects.obj(name)
     val env = trialEnvironment(pin)
-    val program = converter(binary)
+    val java = trialJava(env)
+    val program = converter(binary, java)
 
     fun run(label: String, args: List<String>, cwd: Path = source, report: Boolean = false, review: Boolean = false): String {
         println("$name · $label")
@@ -108,7 +116,7 @@ class Replay(trial: Trial, binary: Path) {
                             "ktc" to port / "build/tasks/_repo.kotlin.link_installDist@application/repo",
                         )
                         for ((side, dist) in dists) {
-                            run("smoke-$side", command("java", "-cp", (dist / "lib").toString() + File.separator + "*",
+                            run("smoke-$side", command(java, "-cp", (dist / "lib").toString() + File.separator + "*",
                                 portsRoot / "RepoSmoke.java"))
                         }
                     }

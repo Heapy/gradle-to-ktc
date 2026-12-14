@@ -1,6 +1,7 @@
 #!/usr/bin/env kotlinr
 // Run the KTC-compiled Jansi suite on all four upstream Amazon Corretto runtimes.
 @file:Repository("https://repo.maven.apache.org/maven2/")
+@file:Repository("https://repo1.maven.org/maven2/")
 @file:DependsOn("org.jetbrains.kotlinx:kotlinx-serialization-json-jvm:1.11.0")
 @file:OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
 
@@ -11,7 +12,7 @@ import java.nio.file.Path
 import javax.xml.parsers.DocumentBuilderFactory
 import kotlin.io.path.*
 
-val root = __FILE__.toPath().toRealPath().parent
+val root = Path("matrix.main.kts").toRealPath().parent
 val suffix = if (File.separatorChar == '\\') ".exe" else ""
 
 fun runtime(version: Int): Pair<Path, String> {

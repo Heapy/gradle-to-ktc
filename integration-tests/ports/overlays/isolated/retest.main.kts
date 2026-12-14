@@ -7,7 +7,8 @@ import javax.xml.parsers.DocumentBuilderFactory
 import kotlin.io.path.*
 import kotlin.system.exitProcess
 
-val root = __FILE__.toPath().toRealPath().parent
+// Identical copies share a compiled script cache, so resolve this port at runtime.
+val root = Path("retest.main.kts").toRealPath().parent
 val parser = DocumentBuilderFactory.newInstance().apply {
     setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
 }.newDocumentBuilder()
@@ -56,6 +57,6 @@ fun retest(report: Path): Int? {
 val reports = root / "build/reports"
 val files = if (reports.isDirectory()) reports.listDirectoryEntries().sorted()
     .map { it / "jvm/TEST-junit-vintage.xml" }.filter { it.isRegularFile() } else emptyList()
-check(files.isNotEmpty()) { "Run ./kotlin test -p jvm first. The KTC test reports supply the classpaths." }
+check(files.isNotEmpty()) { "No KTC test reports under $reports. Run ./kotlin test -p jvm first." }
 val results = files.mapNotNull { retest(it) }
 exitProcess(if (results.isNotEmpty() && results.all { it == 0 }) 0 else 1)

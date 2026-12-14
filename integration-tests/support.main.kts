@@ -22,8 +22,8 @@ fun copyTree(source: Path, target: Path, include: (Path) -> Boolean = { true }) 
 }
 
 fun command(vararg args: Any) = args.map { it.toString() }
-fun converter(binary: Path) =
-    if (binary.extension == "jar") command("java", "-jar", binary) else command(binary)
+fun converter(binary: Path, java: String = "java") =
+    if (binary.extension == "jar") command(java, "-jar", binary) else command(binary)
 
 data class Execution(val code: Int, val output: String)
 

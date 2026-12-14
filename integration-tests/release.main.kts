@@ -116,7 +116,7 @@ fun exercise(root: Path) {
     if (windows) {
         check(run(command("pwsh", "-NoProfile", "-File", launcher.last(), "--version")) == cliVersion)
         val probe = command("kotlinr.bat", integrationRoot / "windows-handles.main.kts", installed)
-        println(execute(probe, root, env, timeout = 300, mergeErrors = true).expect(0, probe).trim())
+        println(execute(probe, repoRoot, env, timeout = 300, mergeErrors = true).expect(0, probe).trim())
     }
     if (export != null) {
         export.parent.createDirectories()

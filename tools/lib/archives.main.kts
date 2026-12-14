@@ -1,5 +1,6 @@
 // Release payloads have fixed timestamps, permissions and entry order on every host.
 @file:Repository("https://repo.maven.apache.org/maven2/")
+@file:Repository("https://repo1.maven.org/maven2/")
 @file:DependsOn("org.apache.commons:commons-compress:1.28.0")
 @file:Import("common.main.kts", "products.main.kts")
 

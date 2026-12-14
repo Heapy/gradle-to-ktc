@@ -7,7 +7,7 @@ import kotlin.system.exitProcess
 require(args.size == 3 && args[0] in listOf("js", "wasmJs")) {
     "Usage: kotlinr web-tests.main.kts <js|wasmJs> PATH_TO_MOCHA_JS REPORT_JSON"
 }
-val root = __FILE__.toPath().toRealPath().parent
+val root = Path("web-tests.main.kts").toRealPath().parent
 val mocha = Path(args[1]).toRealPath()
 val output = Path(args[2]).absolute()
 val build = root / "build"

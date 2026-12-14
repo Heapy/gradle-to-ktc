@@ -1,5 +1,5 @@
 #!/usr/bin/env kotlinr
-// Reproduce one pinned public project in a new location. --raw omits project-specific changes.
+// Run from the converter checkout. Each pinned project and its helper scripts get a fresh working directory.
 @file:Import("../../tools/lib/common.main.kts", "lib/sources.main.kts", "lib/trial.main.kts", "lib/compare-trial.main.kts")
 
 import kotlin.io.path.*

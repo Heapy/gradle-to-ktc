@@ -1,5 +1,6 @@
 // Pin and validate source archives before the first invocation of a third-party build.
 @file:Repository("https://repo.maven.apache.org/maven2/")
+@file:Repository("https://repo1.maven.org/maven2/")
 @file:DependsOn("org.apache.commons:commons-compress:1.28.0")
 @file:Import("../../../tools/lib/common.main.kts", "../../support.main.kts")
 

@@ -1,7 +1,8 @@
 #!/usr/bin/env kotlinr
 // Local regression checks for the evidence and download checks used by the public project trials.
 @file:Import("../../tools/lib/common.main.kts", "../../tools/lib/testing.main.kts", "../support.main.kts",
-    "lib/sources.main.kts", "lib/reports.main.kts", "lib/jars.main.kts", "lib/compare-trial.main.kts")
+    "lib/sources.main.kts", "lib/reports.main.kts", "lib/jars.main.kts", "lib/trial.main.kts",
+    "lib/compare-trial.main.kts")
 
 import kotlinx.serialization.json.*
 import org.apache.commons.compress.archivers.tar.*
@@ -26,6 +27,16 @@ test("all upstream pins are complete") {
         }
         check(pin.text("jdk") in setOf("17", "25"))
     }
+}
+
+test("select the requested JDK and pass only the allowed environment to builds") {
+    val host = sortedMapOf(String.CASE_INSENSITIVE_ORDER,
+        "Path" to "tools", "JAVA_HOME" to "default", "JAVA_25_HOME" to "selected", "GH_TOKEN" to "private")
+    val env = trialEnvironment(buildJsonObject { put("jdk", "25") }, host::get)
+    check(env["JAVA_HOME"] == "selected")
+    check(Path(trialJava(env)).parent == Path("selected", "bin"))
+    check(env["PATH"] == Path("selected", "bin").toString() + java.io.File.pathSeparator + "tools")
+    check("GH_TOKEN" !in env && "JAVA_25_HOME" !in env)
 }
 
 fun archive(file: Path, entries: Map<String, String>) {
@@ -75,6 +86,20 @@ fixture("reject paths outside the pinned archive root") { dir ->
 fixture("each replay requires fresh output") { dir ->
     newTrial(dir, "turbine")
     expectFailure("new --work") { newTrial(dir, "turbine") }
+}
+
+fixture("a cached independent runner reads reports only from its own port") { dir ->
+    val cache = (dir / "cache").createDirectory()
+    val env = System.getenv() + ("KOTLIN_MAIN_KTS_COMPILED_SCRIPTS_CACHE_DIR" to cache.toString())
+    val script = portsRoot / "overlays/isolated/retest.main.kts"
+    for (name in listOf("mockito-kotlin", "kotlinpoet")) {
+        val port = (dir / name).createDirectory()
+        val copy = script.copyTo(port / script.name)
+        val result = execute(command("kotlinr$batchSuffix", copy), port, env, mergeErrors = true, timeout = 120)
+        check(result.code != 0 && "No KTC test reports under ${port / "build/reports"}." in result.output) {
+            result.output
+        }
+    }
 }
 
 fixture("comparison requires matching suites with actual passes") { dir ->

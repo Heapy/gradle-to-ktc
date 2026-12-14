@@ -4,7 +4,7 @@
 import java.nio.file.Path
 import kotlin.io.path.*
 
-val overlays = __FILE__.toPath().toRealPath().parent / "overlays"
+val overlays = integrationRoot / "ports/overlays"
 
 fun Path.replaceOnce(before: String, after: String) {
     val source = readText()
