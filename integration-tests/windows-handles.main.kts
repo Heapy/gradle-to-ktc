@@ -38,8 +38,10 @@ fun probe(root: Path, binary: Path) {
     try {
         val id = Pointer.nativeValue(caller.pointer)
         val script = repoRoot / "integration-tests/windows-handles.main.kts"
+        // CreateProcess inherits this script's batch environment, including its arguments.
         (project / "gradlew.bat").writeText(
-            "@echo off\r\ncall kotlinr.bat \"$script\" --read $id\r\n" +
+            "@echo off\r\nset \"KOTLIN_OPTS=\"\r\n" +
+                "call kotlinr.bat \"$script\" --read $id\r\n" +
                 "if errorlevel 1 exit /b 84\r\nexit /b 83\r\n"
         )
         val observation = project / "observed.txt"

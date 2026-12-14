@@ -44,6 +44,11 @@ fun execute(
             clear()
             putAll(env)
             remove("KOTLIN_RUNNER")
+            if (windows) {
+                // kotlinc.bat appends its command line to the inherited KOTLIN_OPTS.
+                remove("_KOTLIN_RUNNER")
+                remove("KOTLIN_OPTS")
+            }
         }
         when {
             mergeErrors -> builder.redirectErrorStream(true)
