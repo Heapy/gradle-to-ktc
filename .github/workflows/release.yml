@@ -17,6 +17,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      - uses: Heapy/setup-main-kts@b0858237748f325b825e752bbac2ec2eb1fb9419 # v1.0.1
+        with:
+          kotlin-version: '2.4.21'
+          java-version: '17'
+          cache-read-only: 'true'
       - name: Find the successful main CI run for this exact commit
         env:
           GH_TOKEN: ${{ github.token }}
@@ -25,7 +30,9 @@ jobs:
             --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
           test -n "$run_id" || { echo "No successful main CI for $GITHUB_SHA"; exit 1; }
           gh run download "$run_id" --name release-bundle --dir publish
-          python3 tools/assemble.py publish --tag "$GITHUB_REF_NAME"
+      - name: Recheck the downloaded bundle
+        run: |
+          kotlinr tools/assemble.main.kts publish --tag "$GITHUB_REF_NAME"
           (cd publish && sha256sum --check SHA256SUMS)
           test -s "docs/releases/$GITHUB_REF_NAME.md"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

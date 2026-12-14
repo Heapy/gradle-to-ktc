@@ -51,13 +51,13 @@ The user-only invocation policy starts with plugin **0.1.1** and Kortex **0.17.1
 
 ## Offline skill installation
 
-From a reviewed checkout, copy the complete [skill directory](../plugins/gradle-to-ktc/skills/gradle-to-ktc) into the Codex or Claude Code skills directory. Include `agents/openai.yaml` alongside `SKILL.md` so the invocation policy travels with it. For a transferable ZIP, run `python3 tools/package.py tools --out build/offline` and extract `build/offline/gradle-to-ktc-skill.zip` on the target machine.
+From a reviewed checkout, copy the complete [skill directory](../plugins/gradle-to-ktc/skills/gradle-to-ktc) into the Codex or Claude Code skills directory. Include `agents/openai.yaml` alongside `SKILL.md` so the invocation policy travels with it. For a transferable ZIP, [set up Kotlin scripting](../CONTRIBUTING.md#build-and-test), run `kotlinr tools/package.main.kts tools --out build/offline` and extract `build/offline/gradle-to-ktc-skill.zip` on the target machine.
 
 For Junie, copy the checkout and use `/extensions marketplace add <absolute-path-to-checkout>` followed by `/extensions install gradle-to-ktc`. Supply a verified local CLI or JAR and make the project's build dependencies available locally.
 
 ## Build a local release
 
-Build the target that matches your host. Run these commands from the repository root. The CLI uses the checked-in `kotlin` wrapper. On Windows you can invoke `kotlin.bat`.
+Set up [the script runner and build prerequisites](../CONTRIBUTING.md#build-and-test) and build the target that matches your host. Run these commands from the repository root. The CLI uses the checked-in `kotlin` wrapper. On Windows you can invoke `kotlin.bat`.
 
 | Host for the resulting binary | Build command | Packaging argument |
 | --- | --- | --- |
@@ -71,9 +71,9 @@ For example, on an Apple Silicon Mac the following creates a binary archive, a s
 
 ```sh
 ./kotlin build -m macos -p macosArm64 -v release
-python3 tools/package.py macos-arm64
-python3 tools/package.py tools
-python3 integration-tests/release.py macos-arm64
+kotlinr tools/package.main.kts macos-arm64
+kotlinr tools/package.main.kts tools
+kotlinr integration-tests/release.main.kts macos-arm64
 ```
 
 Artifacts go under `build/releases/v0.1.0/`. The Linux releases target glibc. CI cross-compiles Linux ARM64 on x64 and runs its archive on an ARM64 runner. Use the JVM JAR on other hosts.
@@ -81,13 +81,13 @@ Artifacts go under `build/releases/v0.1.0/`. The Linux releases target glibc. CI
 For a local mirror, the directory above each release must be an absolute file URI. In a Unix checkout, after packaging the host binary, run the launcher against the local archive as follows.
 
 ```sh
-export GRADLE_TO_KTC_DOWNLOAD_ROOT="$(python3 -c 'from pathlib import Path; print(Path("build/releases").resolve().as_uri())')"
+export GRADLE_TO_KTC_DOWNLOAD_ROOT="$(kotlinr -e 'print(java.nio.file.Path.of("build/releases").toUri().toASCIIString().removeSuffix("/"))')"
 XDG_CACHE_HOME="$PWD/build/launcher-cache" ./run.sh --version
 ```
 
 ## Publish a version
 
-1. Set the CLI version in `model/Snapshot.kt`, `run.sh` and `run.ps1`. Bump the [plugin version](../plugins/gradle-to-ktc/plugin.json) when shipping skill or launcher changes so hosts refresh their caches. Update examples and write `docs/releases/vMAJOR.MINOR.PATCH.md`. Run `python3 tools/embed.py` and [the local checks](../CONTRIBUTING.md).
+1. Set the CLI version in `model/Snapshot.kt`, `run.sh` and `run.ps1`. Bump the [plugin version](../plugins/gradle-to-ktc/plugin.json) when shipping skill or launcher changes so hosts refresh their caches. Update examples and write `docs/releases/vMAJOR.MINOR.PATCH.md`. Run `kotlinr tools/embed.main.kts` and [the local checks](../CONTRIBUTING.md).
 2. Push to `main` and wait for all [CI jobs](../.github/workflows/ci.yml) to pass. CI assembles the platform archives, JAR, skill, scripts, license and checksums into `release-bundle`. It tests the installers and runs a real Gradle migration on each platform.
 3. Tag that exact commit with the matching version and push the tag. The [release workflow](../.github/workflows/release.yml) requires a successful main-branch CI run on that commit. It rechecks the bundle, attests it and publishes the tested files with the release notes. If the artifact expired, rerun CI for the commit first.
 4. Download the release into an empty directory. Check `SHA256SUMS` and GitHub attestations, then try the published launchers with a new cache.

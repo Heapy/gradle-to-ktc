@@ -8,7 +8,6 @@ permissions:
   contents: read
 
 env:
-  PYTHONUTF8: '1'
   # Use the same Maven Central endpoint as Gradle.
   KOTLIN_DEFAULT_MAVEN_CENTRAL_URL: https://repo.maven.apache.org/maven2
 
@@ -18,9 +17,9 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+      - uses: Heapy/setup-main-kts@b0858237748f325b825e752bbac2ec2eb1fb9419 # v1.0.1
         with:
-          distribution: temurin
+          kotlin-version: '2.4.21'
           java-version: '17'
       - uses: Heapy/setup-ktc@3ff82d156e51f2a9a5f6d64efe12c3edb7640127 # v1.1.2
         with:
@@ -29,9 +28,9 @@ jobs:
           cache-konan: 'false'
       - name: Check generated files, wrapper and launchers
         run: |
-          python3 tools/embed.py --check
-          python3 -m unittest discover -s tools
-          python3 -m unittest discover -s integration-tests/ports
+          kotlinr tools/embed.main.kts --check
+          kotlinr tools/test.main.kts
+          kotlinr integration-tests/ports/test.main.kts
           shellcheck run.sh install.sh
           echo "621008afc4f5d59357fcf06ffa644dd5aade5e091bdc363742710445f73cdaf8  integration-tests/wrapper/gradle/wrapper/gradle-wrapper.jar" | sha256sum --check
       - name: Run JVM suite and check JUnit discovery
@@ -42,8 +41,8 @@ jobs:
           if grep -F 'will not be executed' build-tests.log; then exit 1; fi
       - run: ./kotlin package -m jvm
       - run: |
-          python3 tools/package.py jvm --out build/packages
-          python3 tools/package.py tools --out build/packages
+          kotlinr tools/package.main.kts jvm --out build/packages
+          kotlinr tools/package.main.kts tools --out build/packages
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: jvm-and-skill
@@ -69,9 +68,9 @@ jobs:
             gradle: '9.9.3'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+      - uses: Heapy/setup-main-kts@b0858237748f325b825e752bbac2ec2eb1fb9419 # v1.0.1
         with:
-          distribution: temurin
+          kotlin-version: '2.4.21'
           java-version: '17'
       - uses: Heapy/setup-ktc@3ff82d156e51f2a9a5f6d64efe12c3edb7640127 # v1.1.2
         with:
@@ -93,7 +92,7 @@ jobs:
           read -ra fixtures <<< "$CASES"
           for fixture in "${fixtures[@]}"; do
             echo "::group::$fixture on Gradle ${{ matrix.gradle }}"
-            python3 integration-tests/run.py --binary build/fixture/gradle-to-ktc.jar --case "$fixture" --gradle "${{ matrix.gradle }}"
+            kotlinr integration-tests/run.main.kts --binary build/fixture/gradle-to-ktc.jar --case "$fixture" --gradle "${{ matrix.gradle }}"
             echo "::endgroup::"
           done
 
@@ -125,9 +124,9 @@ jobs:
             platform: windows-x64
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+      - uses: Heapy/setup-main-kts@b0858237748f325b825e752bbac2ec2eb1fb9419 # v1.0.1
         with:
-          distribution: temurin
+          kotlin-version: '2.4.21'
           java-version: '17'
       - uses: Heapy/setup-ktc@3ff82d156e51f2a9a5f6d64efe12c3edb7640127 # v1.1.2
         with:
@@ -154,7 +153,7 @@ jobs:
         shell: pwsh
         run: .\kotlin.bat build -m windows -p mingwX64 -v release
       - shell: bash
-        run: python3 tools/package.py "${{ matrix.platform }}" --out build/native
+        run: kotlinr tools/package.main.kts "${{ matrix.platform }}" --out build/native
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: native-${{ matrix.platform }}
@@ -175,10 +174,14 @@ jobs:
         with:
           name: jvm-and-skill
           path: artifacts/jvm-and-skill
+      - uses: Heapy/setup-main-kts@b0858237748f325b825e752bbac2ec2eb1fb9419 # v1.0.1
+        with:
+          kotlin-version: '2.4.21'
+          java-version: '17'
       - name: Validate release contents, checksums and version
         run: |
-          python3 tools/assemble.py artifacts --out publish
-          python3 tools/assemble.py publish --tag "v$(java -jar publish/gradle-to-ktc.jar --version)"
+          kotlinr tools/assemble.main.kts artifacts --out publish
+          kotlinr tools/assemble.main.kts publish --tag "v$(java -jar publish/gradle-to-ktc.jar --version)"
           (cd publish && sha256sum --check SHA256SUMS)
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -205,9 +208,9 @@ jobs:
             extension: .exe
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+      - uses: Heapy/setup-main-kts@b0858237748f325b825e752bbac2ec2eb1fb9419 # v1.0.1
         with:
-          distribution: temurin
+          kotlin-version: '2.4.21'
           java-version: '17'
       - uses: Heapy/setup-ktc@3ff82d156e51f2a9a5f6d64efe12c3edb7640127 # v1.1.2
         with:
@@ -229,11 +232,11 @@ jobs:
       - name: Test the packaged installers and skill
         shell: bash
         run: |
-          python3 integration-tests/release.py "${{ matrix.platform }}" --assets build/release \
+          kotlinr integration-tests/release.main.kts "${{ matrix.platform }}" --assets build/release \
             --export "build/bin/gradle-to-ktc${{ matrix.extension }}"
       - name: Convert and verify a Gradle build with the installed native CLI
         shell: bash
-        run: python3 integration-tests/run.py --binary "build/bin/gradle-to-ktc${{ matrix.extension }}" --case jvm
+        run: kotlinr integration-tests/run.main.kts --binary "build/bin/gradle-to-ktc${{ matrix.extension }}" --case jvm
       - name: Check the JVM fallback on Windows
         if: ${{ !cancelled() && runner.os == 'Windows' }}
-        run: python integration-tests/run.py --binary build/release/gradle-to-ktc.jar --case jvm
+        run: kotlinr integration-tests/run.main.kts --binary build/release/gradle-to-ktc.jar --case jvm

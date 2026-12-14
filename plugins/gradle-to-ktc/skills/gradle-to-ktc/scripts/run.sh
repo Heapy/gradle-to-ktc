@@ -1,5 +1,5 @@
 #!/bin/sh
-# Standalone launcher. This also supplies the body of install.sh via tools/embed.py.
+# Standalone launcher. This also supplies the body of install.sh via tools/embed.main.kts.
 set -eu
 mode=run
 version=${GRADLE_TO_KTC_VERSION:-0.1.0}

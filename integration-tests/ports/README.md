@@ -1,10 +1,10 @@
 # Public Gradle projects ported to KTC
 
-These are reproducible experiments with KTC **0.15.0**. [The manifest](projects.json) pins six Heapy repositories and five Kotlin libraries by commit, source SHA-256, Gradle wrapper JAR and Gradle distribution. The original source trees stay in the local work directory. All build adjustments are in [overlays.py](overlays.py) and [overlays/](overlays/). They leave application code and test bodies unchanged.
+These are reproducible experiments with KTC **0.15.0**. [The manifest](projects.json) pins six Heapy repositories and five Kotlin libraries by commit, source SHA-256, Gradle wrapper JAR and Gradle distribution. The original source trees stay in the local work directory. All build adjustments are in [overlays.main.kts](overlays.main.kts) and [overlays/](overlays/). They leave application code and test bodies unchanged.
 
 ## Replay a port
 
-Use Python 3.12 or later, `gh` with GitHub access, and a JDK on `PATH`. Set `JAVA_17_HOME` and `JAVA_25_HOME` to switch JDKs automatically, or set `JAVA_HOME` for one project. The manifest lists the launcher JDK. Upstream Gradle builds may provision additional toolchains. Use a disposable workspace and review the pinned sources. Running these commands executes third-party Gradle and KTC code and can download compilers, dependencies and browser runtimes.
+Use [Kotlin scripting](../../CONTRIBUTING.md#build-and-test) with `kotlinr`, `gh` with GitHub access, and a JDK on `PATH`. Set `JAVA_17_HOME` and `JAVA_25_HOME` to switch JDKs automatically, or set `JAVA_HOME` for one project. The manifest lists the launcher JDK. Upstream Gradle builds may provision additional toolchains. Use a disposable workspace and review the pinned sources. Running these commands executes third-party Gradle and KTC code and can download compilers, dependencies and browser runtimes.
 
 From the converter checkout, build the JAR or use the local native executable as `--binary`.
 
@@ -13,14 +13,14 @@ From the converter checkout, build the JAR or use the local native executable as
 cli="$PWD/build/tasks/_jvm_executableJarJvm/jvm-jvm-executable.jar"
 
 # See exactly what the converter produces before any project-specific edits.
-python3 integration-tests/ports/run.py kodkod --binary "$cli" --work build/raw --raw
+kotlinr integration-tests/ports/run.main.kts kodkod --binary "$cli" --work build/raw --raw
 
 # Get a separate KTC project and compare the selected checks with Gradle.
-python3 integration-tests/ports/run.py kodkod --binary "$cli" --work build/trials --test
-python3 integration-tests/ports/run.py turbine --binary "$cli" --work build/trials --platforms
+kotlinr integration-tests/ports/run.main.kts kodkod --binary "$cli" --work build/trials --test
+kotlinr integration-tests/ports/run.main.kts turbine --binary "$cli" --work build/trials --platforms
 ```
 
-The default mode converts and applies the recorded edits. `--test` adds JVM checks. `--platforms` includes the JVM checks and runs Turbine on Apple Silicon, Node and Chromium. Use Node 24, an Apple Silicon Mac with Xcode tools, and access to Kotlin/Native and Playwright downloads for that run. Kwasm needs Android SDK 36. For Jansi, Gradle provisions Corretto or you can set `CORRETTO_8_HOME`, `CORRETTO_11_HOME`, `CORRETTO_17_HOME` and `CORRETTO_21_HOME`. The experiments ran on macOS ARM64.
+The default mode converts and applies the recorded edits. `--test` adds JVM checks. `--platforms` includes the JVM checks and runs Turbine on Apple Silicon, Node and Chromium. Use Node 24, an Apple Silicon Mac with Xcode tools, and access to Kotlin/Native and Playwright downloads for that run. Kwasm needs Android SDK 36. For Jansi, the [runtime matrix](overlays/jansi-test/matrix.main.kts) uses the Corretto JDKs that Gradle provisions or you can set `CORRETTO_8_HOME`, `CORRETTO_11_HOME`, `CORRETTO_17_HOME` and `CORRETTO_21_HOME`. The experiments ran on macOS ARM64.
 
 Every project needs an unused destination. Reuse a work directory for different projects. To replay from a previously downloaded tarball, pass `--archive path/to/source.tar.gz`. A mismatched digest stops before extraction. Kotlin Logging's scratch wrapper receives the missing distribution checksum before it runs. The script does not publish artifacts or use service credentials.
 
@@ -50,14 +50,16 @@ Across the ten projects with tests, the selected JVM suites produced **2,718 pas
 
 ## What the checks prove
 
-The [comparison code](compare.py) matches multisets of class, method, outcome and occurrence count. It normalizes Gradle's platform suffixes, JUnit invocation labels and the object identity in KotlinPoet's `TaggableTest` parameter names. Missing reports, empty suites and mismatched counts fail. `checks.json` includes separate identity digests for comparison.
+The [comparison code](lib/reports.main.kts) matches multisets of class, method, outcome and occurrence count. It normalizes Gradle's platform suffixes, JUnit invocation labels and the object identity in KotlinPoet's `TaggableTest` parameter names. Missing reports, empty suites and mismatched counts fail. `checks.json` includes separate identity digests for comparison.
+
+Compare two existing JUnit XML directories with `kotlinr integration-tests/ports/compare.main.kts GRADLE_REPORTS KTC_REPORTS`. Add `--jars GRADLE_JAR KTC_JAR` to check bytecode and Java signatures as well. The command prints JSON and exits with status 1 for differences or failed tests.
 
 For the scoped library projects, the selected JVM JARs are Turbine, KotlinPoet core, Mockito-Kotlin, Kotlin Logging, immutable collections core and Kwasm core. The checks compare class names and bytecode versions, then compare public and protected declarations and descriptors with `javap`. These checks do not prove Kotlin metadata, annotations, behavioral compatibility or publication parity. The five applications and test projects that run `verify` use the [CLI evidence rules](../../docs/architecture.md). See the individual reports for warnings about extra dependencies, manifests and artifact names.
 
-* Turbine uses whole-module JS test output to preserve the exception name in stack traces. [The Mocha adapter](overlays/turbine/web-tests.mjs) runs KTC's linked JS and WasmJS tests on the Node runner installed by upstream. The browser check compares Chromium results with the upstream WasmJS Node suite.
+* Turbine uses whole-module JS test output to preserve the exception name in stack traces. [The Mocha adapter](overlays/turbine/web-tests.main.kts) uses Node and the upstream Mocha installation. It loads the compiled JS tests directly and creates a temporary ES module to start the WasmJS suite inside Mocha. The browser check compares Chromium results with the upstream WasmJS Node suite.
 * The [JPMS plugin](overlays/jpms) compiles the original descriptors with `javac` on `PATH`. The JVM checks do not exercise older Apple targets omitted from the generated projects. Kotlin Logging and Mockito-Kotlin require compiler upgrades because the original Kotlin 2.1 compilers are below KTC's minimum.
 * KotlinPoet's original JVM module name affects 35 classes. KTC also passes a module name, and Kotlin 2.5 makes the duplicate argument fatal with warnings as errors. The overlay relaxes this setting on that module's JVM compilation only. The replay separately checks for other compiler warnings.
-* In KotlinPoet the KTC test listener puts Kotlin stdlib 2.4.21 ahead of the project's 2.5.0. In Mockito-Kotlin JUnit Console adds OpenTest4J, changing the expected exception type, and repeats some nested tests. [The independent runner](overlays/isolated/retest.py) reads the actual KTC test classpaths, removes the conflicting infrastructure and runs the compiled suites again. Original failures stay in the report.
+* In KotlinPoet the KTC test listener puts Kotlin stdlib 2.4.21 ahead of the project's 2.5.0. In Mockito-Kotlin JUnit Console adds OpenTest4J, changing the expected exception type, and repeats some nested tests. [The independent runner](overlays/isolated/retest.main.kts) reads the actual KTC test classpaths, removes the conflicting infrastructure and runs the compiled suites again. Original failures stay in the report.
 * [The HTTP probes](RepoSmoke.java) start the packaged handler on an ephemeral loopback port and check the home page, health methods, redirect, missing path and metric name. Redirects are never followed. This does not check remote backends.
 
 Signing, publishing, full release pipelines and external deployments were outside these trials. No upstream repository was modified.

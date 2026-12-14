@@ -1,5 +1,5 @@
 #Requires -Version 5.1
-# Standalone launcher. This also supplies the body of install.ps1 via tools/embed.py.
+# Standalone launcher. This also supplies the body of install.ps1 via tools/embed.main.kts.
 $Mode = 'Run'
 $Version = $env:GRADLE_TO_KTC_VERSION
 $DownloadRoot = $env:GRADLE_TO_KTC_DOWNLOAD_ROOT
